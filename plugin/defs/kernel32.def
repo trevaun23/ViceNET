@@ -1,0 +1,23 @@
+LIBRARY kernel32.dll
+EXPORTS
+  CreateFileA
+  ReadFile
+  WriteFile
+  CloseHandle
+  CreateFileMappingA
+  MapViewOfFile
+  PeekNamedPipe
+  GetModuleFileNameA
+  GetFileAttributesA
+  CreateProcessA
+  GetCurrentProcessId
+  GetTickCount64
+  VirtualQuery
+  DisableThreadLibraryCalls
+  GetModuleHandleA
+  LoadLibraryA
+  GetProcAddress
+  SetNamedPipeHandleState
+  GetLastError
+  CreateThread
+  GetCurrentThreadId

@@ -1,0 +1,174 @@
+VICENET 2.0.1 - an AI NPC framework for GTA VI story mode (larp + VISE), built on SkyrimNet's design
+=====================================================================================================
+
+NPCs you can talk to (typed or with your microphone): ViceNet works out who you're talking to, they answer
+in a voice matching (or cloned from) their in-game voice, stop and face you while you talk, act on what they
+say, remember you and react to what happens around them. A Game Master starts conversations between people.
+1.2 makes it a framework like SkyrimNet: YAML actions and triggers, decorators, an event bus with schemas,
+NPC packages, SkyrimNet's memory system, Jinja prompts with prompt caching, and the ViceNet API for mods.
+
+NEEDS
+-----
+- larp with VISE installed (run Install-VISE.cmd from the VISE Runner bundle, 0.3.1 or newer).
+  VISE replaces larp's bin\xinput1_4.dll, so ViceHook-based mods stop loading while VISE is installed.
+  ViceNet runs on VISE alone: Kerosene and ViceHook aren't needed, and mods\Kerosene can be deleted.
+- The game in borderless or windowed mode: ViceNet draws its text box, subtitles and name tags in its own
+  see-through window over the game (VISE has no drawing for plugins).
+- An OpenRouter key (openrouter.ai/keys) for the default LLM roles (or local models: LM Studio, Ollama...).
+- Push-to-talk: nothing extra. install.bat (or the dashboard's Whisper page) installs a local Whisper.
+
+INSTALL (5 steps)
+-----------------
+1. Run install.bat from this folder. It finds your larp / Ignition folder by itself
+   (or drag that folder onto the window). Your old settings, keys, saves and voices are kept.
+2. Start your game in your usual launcher (larp / Ignition).
+3. Open http://localhost:8080 in your browser and follow the Setup Wizard
+   (AI provider and key, voices, keys).
+4. In game, press F3 and type to whoever is in front of you, or hold N and speak.
+5. That's it. New versions: GitHub Releases. Install them the same way.
+
+If 8080 is taken, press F3, then Up: the menu shows the real address.
+
+KEYS (change them on the dashboard's Settings page)
+----
+   F3        the text box at the bottom (/buck 50, /give sunglasses). Down: pick who hears you
+             (Left/Right, teal). Up: the menu above it. Backspace: back. Esc: close.   Hold N  push-to-talk
+   F2        the ViceNet phone: text your contacts (NPCs who gave you their number). Enter: open/send, Esc: back.
+   AI calls and AI voices pause while the game is paused, alt-tabbed or closed.
+
+THE DASHBOARD (modelled on SkyrimNet's web UI)
+-------------
+   Dashboard       latest Omnisight screenshot, system status, nearby NPCs, short-lived events, errors,
+                   recent AI requests (click for the full prompt and reply, cached tokens)
+   NPCs            everyone nearby with their metadata (decnpc), packages, memories, voice reference,
+                   and every action with pass/fail for them right now
+   NPC Packages    short-term behaviours (the conversation package, mods' packages), add/remove
+   Actions         every action with an on/off toggle, its eligibility rules and who can call it now;
+                   edit the YAML or write new ones
+   Triggers        SkyrimNet-format triggers: toggle, edit, test with an event, recent fires
+   Prompts         every prompt and submodule in an editor, with a live preview for an NPC
+   Memory          segments, memories per NPC, a recall tester with score breakdown, World Knowledge
+   Game Assets     event types, decorators (with a test console), weather, emotes, groups, speech
+                   contexts, places, voices, scripts
+   Event Bus       every event as it happens
+   Voices & Cloning  reference WAVs per NPC / game voice, upload, play, harvester, clone status
+   Whisper         install / start / stop the local speech-to-text
+   ViceNet API     the API reference (also API.md) and a request tester
+
+VOICES: INWORLD AND ELEVENLABS (cloning)
+------
+Pick the engine on LLM Roles & Providers > Text-to-speech, paste the key on API Keys (Inworld: the Base64
+key from platform.inworld.ai). Each NPC needs a reference recording of its voice:
+   bin\plugins\ViceNet\voices\npc\<character key>.wav     one character
+   bin\plugins\ViceNet\voices\game\<VOICE HASH>\*.wav     everyone with that game voice (hash on the Voices page)
+5-15 s of clean speech. Add them on the Voices page, or turn on the Voice Sample Harvester (it records NPCs'
+own vanilla lines while you play; needs "Mute vanilla NPC speech" off and the radio down). The first line an
+NPC says with a reference clones the voice once (voices\clones.json); without one a stock voice is used.
+
+PERSISTENT NPCS (1.3)
+---------------
+Ask someone for their number ("can I get your number?"). If they agree they become a persistent character in
+your save chain: a ViceNet ID, a name that fits their look (picked by the Meta role from a vision close-up:
+build, skin, hair, tattoos, clothes), a date of birth, a bio, memories and relationships. Friends of yours and
+acquaintances of your contacts become persistent too; strangers who chime in once never do. They show on the
+Persistent NPCs page, with "Bring them here".
+- Save chains: GTA VI doesn't tell plugins which save is loaded, so you pick one per playthrough (Persistent
+  NPCs page). Data: plugins\ViceNet\saves\<chain>\.
+- Looks: ViceNet keeps up to 16 persistent NPCs from despawning while you play, so they look exactly the same
+  when you meet them again. When the game has dropped someone (a new session), "Bring them here" checks that
+  they're really gone and takes over a person of the same model nearby (VISE has no spawning for plugins). The game picks that
+  model's clothes again, so the outfit can differ; their name, bio, memories and voice stay. Copying the exact
+  outfit needs the game's MetaPed look data, which no plugin can read and re-apply yet.
+- Name tag: looking at someone you've met shows "Their Name, Local" bottom right, where the game shows its own
+  label (an overlay: the game's own text can't be changed). Move it on Settings if it doesn't line up.
+
+NEW IN 1.16
+-----------
+- People know who stands next to them and who they're out with (couples, friends, family).
+- NPCs see how people move, where they stand (road, sidewalk), who's armed and with what, vehicle states
+  (sirens, parked, damaged), the radio station, and what you're looking at.
+- New decorators, events and default triggers (armed people make others nervous, someone you aim at reacts,
+  a passenger comments when you run a red light).
+- The game's own TALK prompt on the person you face (Settings > The game's own UI); the F3 menu in the game's
+  list menu and map blips can be switched on there (experimental).
+
+NEW IN 1.15
+-----------
+- Built on VISE: ViceNet.asi is a VISE plugin (bin\plugins). A native that faults is switched off and
+  remembered instead of taking the game down.
+- NPCs know the vehicles around them, the one they're in, nearby shops and places, and street names
+  (from the runtime data). A passenger in your car can drive you to where they're going (DriveUsThere).
+- Handing a gun over takes it out of your loadout. NPCs can't be given a real game weapon yet (VISE has no
+  give-item call for plugins), so what they receive is in ViceNet's own inventory.
+- NPCs don't know your name until you say it, someone calls you by it, or they're a contact.
+- Texting someone standing next to you: they answer out loud. Meeting at your spot: no waypoint.
+- Designed voices (1.15.1): with Inworld or ElevenLabs, each person's speech style becomes a designed voice.
+  People who sound alike share one; anyone who doesn't fit well enough gets their own.
+- Tourists are visitors: they stay at a hotel and come from out of town. Homes are apartments, houses on
+  residential streets or motel rooms, never a business.
+- Quick bios: the Meta role writes a short background from each person's ped model, type, district and
+  look, so ambient talk fits who they are. A full bio later builds on it.
+
+FOR MOD AUTHORS
+---------------
+The ViceNet API (http://localhost:8080/api/v1, API.md) is SkyrimNet's Papyrus API over local HTTP: register
+decorators, actions, event schemas, events, triggers and packages, send custom prompts, narrate, read and
+write memories and bios, and follow every event live. Actions are actions\*.yaml, triggers triggers\*.yaml,
+prompts prompts\*.prompt (Jinja), World Knowledge knowledge.json.
+
+PROMPT CACHING
+--------------
+Like SkyrimNet's cache-enabled prompts: the stable part (setting, identity, profile, guidelines) goes first,
+then the NPC's append-only conversation history, then what changes every line (scene, events, memories,
+"said and done since you last spoke", the task). Providers reuse the cached prefix (automatic for OpenAI,
+DeepSeek, Grok...; cache_control breakpoints for Claude and Gemini through OpenRouter). Cached tokens show on
+the Dashboard and in every AI request.
+
+LOGS
+----
+Every session writes to Documents\GTA VI Mods\ViceNet-logs\ (or Documents\ViceNet-logs):
+   session-<date_time>.log            everything, readable
+   session-<date_time>-ai.jsonl       every AI call in full
+   session-<date_time>-dialogue.log   what everyone said, including the game's own lines
+   session-<date_time>-ViceHook.log   copy of VISE's vise.log when the game closes
+   session-<date_time>-config.json    the settings (no API keys)
+   session-<date_time>-omnisight-latest.jpg
+The newest 40 sessions are kept.
+
+WHAT THE GAME ALLOWS (and what's ViceNet's own)
+---------------------
+- Mouth/lip sync and hand gestures matched to AI speech: no native for it. NPCs face who they talk to and
+  can play one of 1,424 scenario emotes chosen for the line.
+- Persistent identity: named characters have a character hash (persistent bios and memories); ambient
+  people don't, so they're remembered while they exist (ViceNet stops the ones you talk to despawning).
+- Items: NPC inventories can't be read, so ViceNet keeps its own (what they carry, what you hand over).
+  TakeOffAccessory uses the game's KNOCK_OFF_PED_PROP (untested in GTA VI). Putting clothes on NPCs isn't
+  possible from a plugin yet.
+- Money: an NPC's carried cash changes in game; your own wallet / BuckMe balance doesn't yet (only
+  through game-internal functions that VISE doesn't offer plugins).
+- Vanilla lines: the game reports the kind of line (a greeting, an insult...), not the words. With
+  "Mute vanilla NPC speech" on, the lines still start silently, so they're still logged.
+- Police are recognised by their relationship group (COP); only they get the wanted-level actions.
+
+IF SOMETHING'S WRONG
+--------------------
+- F3 says "Waiting for ViceNet.exe": see bin\plugins\ViceNet\ViceNet.log; Windows Defender/SmartScreen may block
+  the unsigned exe: allow it, restart the game.
+- NPCs don't answer: Dashboard > AI Calls shows the error.
+- Omnisight shows nothing: use borderless / windowed full screen (Alt+Enter).
+- Send me the session files from the ViceNet-logs folder for anything else.
+
+UNINSTALL
+---------
+Delete larp\bin\plugins\ViceNet.asi and the larp\bin\plugins\ViceNet folder.
+
+LICENCES
+--------
+locations.txt: GTA VI Landmarks Data (CC BY 4.0) by gtadb.org and contributors (map.gtadb.org), as reformatted
+by Kerosene (MIT): place, district, street and landmark names for NPCs' sense of where they are.
+gamedata\runtime: streets, vehicles, districts, shops and places from the gta6-runtime-hashes dump (read
+from the running game, build 1.0.2.1; its texts are Brazilian Portuguese, NPCs say them in English).
+licenses folder: VISE (MIT, letilav0: the plugin host and its native calls), ViceHook SDK (MIT; natives.h CC BY 4.0), Kerosene (MIT: the ped model name list, weather names, emote list,
+nearby-ped scan, bodyguard setup, combat flag ids). Role names and defaults, prompt structure and the
+decisions/speaker/target design, the action, trigger, decorator, package, memory and API designs follow
+SkyrimNet (FatelessAI). The local Whisper is whisper.cpp (MIT, ggml-org), downloaded at install time.

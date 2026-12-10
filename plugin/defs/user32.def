@@ -1,0 +1,13 @@
+LIBRARY user32.dll
+EXPORTS
+  GetKeyboardState
+  ToUnicode
+  GetAsyncKeyState
+  GetForegroundWindow
+  GetWindowThreadProcessId
+  GetKeyState
+  SetWindowsHookExW
+  CallNextHookEx
+  UnhookWindowsHookEx
+  GetMessageW
+  PostThreadMessageW
