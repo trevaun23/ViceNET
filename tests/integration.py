@@ -188,8 +188,8 @@ fr = [l for l in rx if l.startswith("R\t")]
 assert any(float(l.split("\t")[2]) > 0.85 for l in fr[-12:]), "the chat bar sits at the bottom of the screen"
 for ch in f"hey {first_a}, roll with me": key(ord(ch.upper()), ord(ch))
 key(0x0D)
-wait_for(lambda: has("ACT\tfollow\t" + A), "embedded action FollowPlayer -> ACT follow")
-wait_for(lambda: noticed("is now following you"), "notification: following")
+wait_for(lambda: has("ACT\tbodyguard\t" + A), "embedded action FollowPlayer -> ACT bodyguard")
+wait_for(lambda: noticed("is with you (companion)"), "notification: companion")
 wait_for(lambda: has("PKG\t" + A + "\ttalk"), "conversation package: stop, face, follow")
 wait_for(lambda: any(p["name"] == "ViceNet_TalkPackage" and p["actor"] == A for p in api("/api/fw/packages")), "package listed")
 wait_for(lambda: has("ACT\tscenario\t" + A), "emote played")
@@ -365,7 +365,7 @@ st = api("/api/fw/npcs")
 print("story-mode safety OK")
 # Paused game: no AI calls until it runs again.
 peds_p = [ped(A, 2, True)]
-send(dict(snapshot(peds_p), gt=12345)); game_paused[0] = True; time.sleep(1.2)
+send(dict(snapshot(peds_p), gt=12345)); game_paused[0] = True; time.sleep(1.6)
 assert api("/api/state")["game_state"] == "paused", api("/api/state")["game_state"]
 n0 = len(seen["chat"])
 key(0x72); time.sleep(0.2)

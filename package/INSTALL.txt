@@ -1,4 +1,4 @@
-VICENET 2.0.1 - an AI NPC framework for GTA VI story mode (larp + VISE), built on SkyrimNet's design
+VICENET 2.0.16 - an AI NPC framework for GTA VI story mode (larp + VISE), built on SkyrimNet's design
 =====================================================================================================
 
 NPCs you can talk to (typed or with your microphone): ViceNet works out who you're talking to, they answer

@@ -88,6 +88,7 @@ Every event has `originator`, `originator_name`, `target`, `target_name`, `text`
 | `memory_created` | Memory created | An NPC formed a new memory. | `content` (string): |
 | `mod_event` | Mod event | An event a mod sent through the ViceNet API (SkyrimNet's mod_event). | `event_name` (string): the mod's event name; `str_arg` (string): ; `num_arg` (number): ; `sender_name` (string): the mod |
 | `money_sent` | Money sent | Money changed hands on BuckMe. | `amount` (number): dollars |
+| `npc_death` | Persistent NPC died | A persistent NPC died for good (Persist after death on). | `vn_id` (string): their ViceNet ID; `name` (string): their name; `cause` (string): how they died; `by_player` (bool): the player killed them; `place` (string): where |
 | `npc_persisted` | NPC persisted | An NPC became a persistent character (contact, friendship). | `vn_id` (string): ViceNet ID; `reason` (string): |
 | `npc_respawned` | NPC respawned | A persistent NPC was brought back after the game despawned them. | `vn_id` (string): |
 | `npc_thoughts` | NPC thought | A thought generated for an NPC (trigger response). | `dialogue` (string): ; `speaker` (string): |

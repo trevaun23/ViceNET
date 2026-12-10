@@ -1,6 +1,6 @@
 @echo off
 rem =================================================================================================
-rem  ViceNet 2.0.1 - installer for larp (CNF) with VISE
+rem  ViceNet 2.0.16 - installer for larp (CNF) with VISE
 rem
 rem  Copies into larp's bin\plugins folder (VISE loads every plugins\*.asi):
 rem    bin\plugins\ViceNet.asi          the in-game part (a VISE plugin)
@@ -31,7 +31,7 @@ goto args
 :args_done
 
 echo.
-echo  ViceNet 2.0.1 installer (larp + VISE)
+echo  ViceNet 2.0.16 installer (larp + VISE)
 echo  ==============================
 echo.
 

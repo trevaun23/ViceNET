@@ -1,5 +1,163 @@
 # ViceNet changelog
 
+## 2.0.16
+
+- **Everyone following you is a bodyguard:** FollowPlayer (and anyone who joins you after a visit, an errand or a session restore) gets the bodyguard package: has your back in a fight, follows, rides along. The plain follow package isn't used for the player any more.
+- **No more re-asking:** every person keeps what you've told them about yourself ("I'm a banker", "I do offshore banking for the government", where you're from, single...) in your words, and the questions they've already asked you. Both are in their prompt while they talk or text with you ("you KNOW this; never ask again") and in the Agency prompt. Kept on their record across sessions.
+- **Agency calmed way down (it was firing a topic every ~30 s):** each lens asks every 8 real minutes (was 2), waits 15 after a topic lands (was 3), at least 3 minutes between any two cues (was 25 s), forcing 0.1 (was 0.5). New: one person brings something up at most every 8 real minutes, and only in a lull (nobody's said anything to them for 75 s); never a question they already have the answer to, never a plan right after another plan. Your saved Agency pacing settings are reset to the new defaults once.
+- **Companion chatter waits for a quiet moment:** the Game Master's companion check-ins skip while you've talked in the last 45 s, and no longer nudge toward "what's next".
+- **Timing:** all of these (Agency, chatter, cooldowns) run on real time; meetings, plans and other scheduled things run on the game clock.
+- **Contacts stop whining about being ignored:** texts never complain about being ignored, left on read or not hearing back, and a text that needs no answer can get none (NO REPLY). Vice Hearts: affection only starts dropping after 8 real hours of play without contact (was 2).
+- **Their own car or not:** anyone in a vehicle knows whether it's theirs (the car ViceNet spawned/tagged for them, or the same make and model as theirs), the player's, or someone else's (and what theirs is).
+
+## 2.0.15
+
+- **Dashboard buttons work while the game is paused or closed:** anything you click on the dashboard (Design Bio with AI, regenerate, voice cataloguing, bulk clone...) runs its AI calls right away; only the game's own background calls wait for you to play.
+- **Account voices, done properly (a window, step by step):** Voices → Designed → "Inworld voices…" / "ElevenLabs voices…" opens a window. 1) It reads every voice in your account and shows which ViceNet doesn't know yet (filters: not in ViceNet / already in / made by me / everything, search, samples to play). 2) The AI writes a description and a speech style for the ones you tick (how that voice talks: that's what NPCs are matched on), in batches, with a progress bar. 3) You review and edit sex, age, accent, speech style and description, untick any. 4) They're imported into the voice library. Deleting voices from your account is in the same window. 
+- **Bulk clone in a window too:** which game voices are ready, cloned or still recording; then cloning one by one with progress and each voice's result, with the provider's whole error and the usual causes. Failed voices are retried when you ask.
+- **Errors are shown in full:** error popups wrap, stay up longer and close on click; clone errors in the voice tables show the whole message.
+- **Followers stay with you:** someone following you only picks things to do near you and in the same building (never the bins out back). While they're off doing it: if you're not within 6 m when they get there, or you walk off (12 m), or you go inside without them, they come back to following you.
+- **Getting out at the destination:** a follower riding with you who gets out (LeaveVehicle) is let go of for a few minutes instead of being put straight back in your car, and walks into the place the GPS was set to. Companions now only ever get into a free passenger seat (never one someone is in), so nobody gets dragged out of the car.
+- **Overlay flicker with the game's phone out:** fixed (the phone slowed ViceNet's updates enough that it briefly thought the game was paused, hiding and showing the overlay). The overlay also waits half a second before hiding.
+- **Pause menu / map:** ViceNet.asi now sends only a tiny update every 2.5 s while the game is paused, and Omnisight never grabs the screen while paused, on the map or with the phone out (a screen grab makes Windows read the frame back from the GPU).
+- **Less sanitized NPCs:** everyone has their own specific kind of crazy (a fixation, a habit in how they talk, a thing that sets them off), built from large lists and checked so people almost never share one; gang members, addicts and street people get darker ones. The dialogue rules now ask for crude, funny, petty people who swear a lot and throw insults around casually (friends roast each other hardest), and ban greeting-card wisdom, praying, "God's plan" and Bible lines unless someone is actually religious. Starting traits are less polite (patience, propriety and respect lower; humour, judgment and confrontation higher). Women's delivery is no longer "warm and sweet" by default.
+- **Less moaning about aches:** the "you're hurt" note now only applies to someone ViceNet actually saw get hurt (or who's near death); plenty of people spawn below full health and they were all complaining about being sore.
+
+## 2.0.14
+
+- **Friends stop texting the same openers:** every contact's line for the Game Master now lists the conversations that person already started (their earlier opening texts), and they must bring up something new. A new text that's still too close to an earlier opener (same content words) is thrown out and asked for again once; if it repeats again, nobody texts that time.
+- **Traits fit the ped type:** gang members (g_ models, gang and criminal groups) are kept short-fused, aggressive, confrontational, vengeful, distrustful and impatient; addicts (tweakers, junkies) twitchy, erratic and quick to snap; vagrants (`a_f_x_aa_vagrant_...`, homeless groups) rough, suspicious, quick to anger and usually using. Whatever the trait writer says, their values stay inside those bounds (with some spread). Bios and the quick bio are told it too, and a stranger walking up to them is met in kind (suspicion, a hustle, a "the fuck you want?") instead of a friendly chat. Traits you set by hand on the dashboard are left alone.
+- **Text box:** Left/Right pick who you're talking to straight away (no Down first); Up opens the menu.
+- **The game's phone and the map are fast again (should be):** ViceNet's overlay window is now only on screen while there's something to show. An empty full-screen overlay kept Windows compositing every game frame, which slows heavy UI like the phone and the map transition. While the pause menu/map or the game's phone is up, ViceNet.asi steps back to a slow snapshot only: no head or speaker positions, no TALK prompt, no menu polling, no lip-sync lines. The "ViceNet Messages" hint shows once a session instead of each time the phone comes out.
+
+## 2.0.13
+
+- **Voice import, finished:** Voices → Designed → "Voices in your account" now loads your whole account by itself, page by page (both Inworld and ElevenLabs page their lists; before, only the first page was read). Each voice shows its kind (Inworld system / instant clone / designed / pro clone; ElevenLabs premade / cloned / generated), sex, age group, accent, language, a playable sample where the provider gives one, and whether it's in the library, with a filter and "only my voices". Import runs in the background with a progress window (reading pages, then adding, a bar and counts) and ends with the list of what came in, what was already there and what was skipped and why (non-English voices). Three ways in: my voices (cloned/designed), selected, or everything including stock. Imported voices show in The voice library table (with their sample and a "remove from library" button that leaves the account alone). Sex and age now come from the provider's own fields first. Every import and delete is written to ViceNet.log.
+- **Posture and place shape who people are:** the first time someone is seen, ViceNet notes what they're doing and where. Twerking or dancing (`lite stand joh makeitrain far`), partying, drinking with others, or being in a bar or club (Bar Jack of Hearts) makes them very social: their seeded traits, the trait-writing prompt and a floor afterwards keep them friendly, talkative and extroverted; the quick bio hears it too. People who work somewhere social (bartenders, servers, dancers, bar/club jobs on their usual day) are used to chatting with strangers. They chime in more, and dancing right now makes anyone chattier.
+- **Game-named characters keep their names:** story, cutscene and unique characters (cs_, csb_, ig_, u_ ... models) get a name check first: `cs_jada_watts` is Jada Watts from the start, everywhere, and no model renames them. Generic models (`ig_bartender_01`, `cs_cop_02`) still get a generated name.
+- **Ages fit the game's group:** models with no age letter (`a_f_x_...`) now take the age band from the population group: OLDER_POP is 50-80 (it was coming out 21), TOURIST_MID_OLD 40-75, TOURIST_YOUNG 18-30, OLD_MONEY 40-80. Existing people are moved into the band.
+- **New plugin: Drunkness** (on by default; Plugin Hub). Each NPC who has said a line has a drunkness 0-100. Actions IncreaseDrunkness (they drank), DecreaseDrunkness (water, food, coffee, time), ClearDrunkness, SetDrunkness. The drunker, the more talkative, louder, funnier and sloppier they are, with slurred words in their lines (so the voice slurs too); they also chime in more. They sober up over time (setting). ViceNet_DrunkPackage tags the drunk ones. People ViceNet doesn't keep lose it when they leave the area. Their walk can't stagger: GTA VI's movement-clipset natives aren't known.
+- **Plugin metadata API:** plugins and mods define their own per-NPC fields (`POST /api/fw/meta/define`), read and write them (`GET/POST /api/fw/npc/meta`), with min lines spoken, clear-on-leave and ranges; `get_meta()` in templates; a "Plugin data" table on each NPC's page to set them by hand. A talking NPC missing a field gets its default. docs/API.md has it.
+- **Who reacts:** the people the speaker is with go to the top of the list and usually react (sometimes even to a line said to you); people on another floor (more than a few stairs up or down, steeper than a ramp) go last and rarely join in. Being out with friends is no excuse to brush off someone new.
+- **At work = with nobody:** someone standing at their own workplace when their usual day is written is working, not "with" the customers around them; staff only count as with someone the game groups them with or who shares their car. The NPC page's "with" names are links to each person's page, with their IDs.
+- **Unique characters are moved, not duplicated:** when VisitPlayer, a meeting, a recall or a story visit needs a story/unique character who's somewhere in the loaded world, that one copy is moved out of view near you instead of a second one being spawned; a character tied up in a mission can't come.
+
+## 2.0.12
+
+- **Passengers know where you're driving:** while you drive with someone riding along, ViceNet reads your map waypoint every 3 s. Whenever it's set, moved or cleared, it's named locally (the nearest named place and its district, else the street) and everyone in the car has it in mind for the whole drive: where to, how far, roughly how long ("heading to Podium Sports (Tequesta): about 1.4 miles away, roughly 3 min"). No GPS set: they may ask once, then just ride along. A place an NPC put on your GPS keeps the name they used. New `player_destination` event.
+- **People out near you aren't coming at you:**
+  - The ambient run-in (someone persistent in their usual part of town) no longer walks up to whoever is next to you. They walk to a spot off to the side, about 15 m away, and then either talk to themselves about something in their life, take a phone call about a problem, show up with a friend and talk with them, or (if someone they know is around and not right next to you) go over to that person. Then they wander on. Walk up to them and it's a chance run-in.
+  - Someone coming by to see a person near you no longer runs the full "visit the player" routine (spawned behind you, walking past you, shouting across). They come from the far side of the person they're seeing, walk over, and the two talk.
+- **Crashes:** the last eight game crashes (including the gunfight and the police chase) are all the same thing in the crash log: `host GPU failure: device removed (0x887A0005)` - the graphics driver dropped the GPU under the game's renderer. That includes the 01:28 crash that 2.0.10 blamed on the gun hand-off. No ViceNet code is in any of those reports. As a precaution, ViceNet's overlay now redraws at most 30 times a second instead of 60 (each redraw makes Windows re-blend it over the game on the GPU).
+
+## 2.0.11
+
+- **Leonida world knowledge, the full pipeline:** your world_knowledge pack (global lore, regions and counties, the entity registry of brands, businesses, institutions, car makers, public figures, crews and jobs, plus the live-world-state files) is built into ViceNet.exe: 133 records.
+  - **Retrieval happens locally, per NPC, per line.** Nothing is sent wholesale. Access comes first: private records (the story characters' backgrounds) never reach ordinary NPCs, gang records only reach gang members, and unverified names only count when someone says them. Then each record is scored on whether it was just named (counted whole-word, and capitalised for names that are also everyday words like Western or Patriot), the NPC's job, and where they are. That score is weighted by familiarity: locals know their area well, the same county less, the rest of Leonida only vaguely ("Only vaguely, from what you've heard:"). At most two records come from any one source.
+  - **The whole prompt's knowledge is cut to a budget:** 1,600 characters and 12 entries by default, both on the Settings and World Knowledge pages. Typical small talk carries a couple of local facts; naming a brand or the cops brings those in.
+  - **Live world state (time, weather, events) still comes from the game.** The pack's dynamic/ files (news, rumours...) are read when filled, rumours are marked as such, and expiry follows the game clock.
+  - **Texts get world knowledge too**, but only what the texts bring up (they're somewhere else).
+  - **Bios** draw on the jobs typical of the region they're met in.
+  - **The pack's awareness rules** (what you know and don't, local names, no invented officials or gangs, your own life and limits) are in the cached part of every dialogue prompt.
+  - **Developer-only material never reaches NPCs:** the real-world car analogues, status notes, "verify" remarks and game-meta text are left out.
+  - **Your own edited copy wins:** put the pack folder at `plugins\ViceNet\world_knowledge\` and press Reload on the World Knowledge page. That page's tester now shows exactly what one NPC would get for a given line.
+- **Gun hand-off:** confirmed there's no native available here that gives a ped a weapon. Left as the ledger-only hand-off from 2.0.10.
+
+## 2.0.10
+
+- **Crash fix (giving an NPC your gun):** the hand-off pulled the gun object out of your character's hands while you held it, and the game crashed about 10 s later. It no longer touches your loadout at all. There's also no native available to plugins that puts a gun into an NPC's hands, so the hand-off is now honestly a ViceNet-ledger one: they "have" it (and remember they can't draw it), you keep yours in the game.
+- **Making friends is a real pathway now:**
+  - Talking used to move how much someone likes you by half a point a line, however it went. Now every line an NPC says back to you carries how your line landed with them (-3..+3, never spoken), and that moves their affinity for real.
+  - Each person has a way they like to be talked to, from their traits: what wins them over (banter, being asked how they are, a nice car, manners, flirting back...) and what puts them off (cheesy lines, nosy questions, crude talk...). They don't say it; they show it and leave hints.
+  - Everyone is open to a conversation in their own way: a shy one gives short answers but doesn't shut a friendly stranger down; a guarded one makes you work for it.
+  - Right after an introduction they end with one question or remark that hints at who they are ("You always walk up to strangers like that?", "Is that your car?").
+  - Warmed up enough, they may offer their number themselves; asked too early, they deflect in their own way.
+- **Cars people get in and out of:** events now say which car (make, model, kind) the player or an NPC got into or out of. Getting out of the driver's seat with no sign it was taken from anyone (nobody got out of that driver's seat just before, nobody was pulled out) means people assume it's that person's car; getting behind the wheel right after someone else got out of it reads as "doesn't look like theirs". (Colour isn't reported to plugins, so it isn't described.)
+- **"Put it in the GPS" sets your GPS:** riding in your car, an NPC can no longer use DriveToLocation (they'd try to drive there themselves); ChangeDestination - which puts the place on your map while you keep driving - is described for exactly "put it in the GPS / put the destination in / give me directions".
+- **Text timestamps:** every text is stamped in game time: "just now", "12 min ago", "3 hours ago" within 12 hours, "Today, 9:41 AM", the weekday and time within a week ("Saturday, 9:41 PM"), the full date before that. On the in-game phone (above each run of messages) and the dashboard.
+- **Nobody left frozen after getting out of your car:** someone who isn't following you gets on with their day once they're done talking - their usual spot for this hour, else they wander off.
+- **Fuel:** not possible - there's no native here that reads a vehicle's fuel level, so NPCs can't know it.
+
+## 2.0.9
+
+- **Drivers know when they keep crashing:** every new hit a driver's car takes is counted. Two in the last 90 s goes in their prompt; the third makes them say something about it (new `npc_keeps_crashing` event), and they remember it.
+- **"Close enough", the way people judge it:** 100 ft from a place is there; 200 ft is close and counts once the car's been crawling a few seconds; 300 ft is good enough when traffic is bad (lots of cars around and barely moving). Drivers also have how far they are, in feet, in their prompt.
+- **Park, then walk in:** a place's point is often inside the building, so drivers aimed straight at it and drove up onto it. They now aim for the road in front of the place, pull over and brake to a stop (new `park` action) by the distances above, get out and walk the rest. Applies to rides, DriveToLocation, and NPCs travelling in their own car. On a ride, an NPC passenger gets out and walks in; the driver does too when it was their own destination, and otherwise waits parked.
+- **Talking takes one press:** the TALK prompt is re-armed the moment it's used (the game could leave a used one "done", so the next press did nothing), it no longer drops and re-registers on every small turn or when a name arrives, and an F press the game misses while the prompt is up still counts after 350 ms.
+- **Hostile people don't fight on your side:** FightAlongsidePlayer is never offered to someone fighting you, whom the game has hating/disliking you, whom ViceNet has as an enemy, or who's on a visit to hurt you (new `is_hostile_to_player` decorator).
+- **Bringing a friend after arriving works:** the friend kept the name they were called by ("Lainy" was being renamed by the persist step, so the NPC kept waiting for someone who'd already shown up), a friend coming from elsewhere is no longer given up on the first second they're out of range, and when they get there it's said: the host introduces them and they say hi (new `friend_arrived` event).
+- **"Let's go do something" is rare now:** the Agency activity lens asks only 30% of the times it's due, at most once every 20 minutes (both on the Agency settings page), never as a forced filler line, and not while an earlier suggestion is still open, a ride or visit is in progress, a plan's coming up in the next two hours, or you're wanted or fighting. Only one Agency ask runs at a time now (several used to land within seconds of each other).
+
+## 2.0.8
+
+- **A real car-control menu for passengers, not just a station skip:** holding the hotkey that opens the game's own radio wheel (it only opens for the driver - no native here can force the real one open for anyone else) now opens ViceNet's own small menu instead: pick a radio station directly (it jumps straight there, worked out as a number of forward skips, since there's still no native to tune to one by name), or windows up/down, or lights on/off. Up/Down to choose, Enter to apply, Esc to back out. The dedicated next-station control still does a quick single skip, tap-style, same as before.
+- **NPCs stop pitching a new plan mid-trip:** the background "something's on their mind" system (Agency) was suggesting a fresh activity on its own clock, with no idea the player might already be mid-ride to somewhere. It now skips the "suggest something to do" lens entirely while a ride's in progress, and everyone in the car (not just the driver, who already got this) is told they're already committed to the current trip, so conversation stays with it instead of jumping to something else. Normal chatting, bringing up what's on their mind, and phone-based plans are untouched - this only stops a new activity getting pitched over the top of one already underway.
+
+## 2.0.7
+
+- **Passenger radio control, for real this time:** the typed `/radio` command is gone. Instead, the plugin now reads the game's own radio control (whatever key, mouse button or pad button it's bound to - the same one the driver uses) directly, every tick, while you're in any seat other than the driver's, and skips to the next station on your behalf. The game itself only answers that control for the driver; this reads it independently so pressing or holding it as a passenger does something. Still only a "next station" skip (no native exists to jump to one by name), same limit as before - but now it's the actual hotkey instead of a typed workaround.
+
+## 2.0.6
+
+- **Dead or unconscious NPCs don't talk:** someone down and barely conscious only groans (no dialogue) until they're back up.
+- **Picked up / put down, and guns pointed:** new events for the player picking an NPC up and setting them back down, and for a gun (player's or another NPC's) pointed at someone — they react to it.
+- **"Hot" words get dissuaded:** a distinctive word 3+ people have used in the last 30 minutes is stored as a real memory for everyone nearby ("people keep saying this, say it your own way"), not just a standing prompt note, so it's recalled and fades the normal way.
+- **Meetings can be planned for a named day, not just a time:** "Saturday at 9", "next Tuesday evening" now work for individual meets, group meets, visits and rides, not just "in 2 hours" or "tomorrow at noon".
+- **A "no" is a no:** if an NPC's reply (by text or in person) is actually turning a meet-up/visit/ride/group-meet down, the action no longer fires anyway. Prompts also now tell the model explicitly not to attach the ACTION line when declining.
+- **Passenger seat: who's really driving:** crash and accident reactions, and the world-state text, now correctly name whichever of you (player or NPC) is actually behind the wheel, instead of always blaming the player. A duplicate "a car just crashed nearby" event for your own crash is suppressed.
+- **Car controls work as a passenger too:** `/windows down`, `/windows up`, `/lights on`, `/lights off`, and `/radio` (skip to the next station — there's no native to tune to one by name, so that's the limit) work from the text box no matter which seat you're in.
+- **NPCs know their own health:** low health now comes with specific hurt body parts and a dislike of running, fed into every line nearby, not just a one-off note.
+- **Greeted, not randomly chatted at, on return:** an NPC who walked off or finished an action that took them out of range now greets you (or responds normally about what they just did) instead of opening with an unrelated topic.
+- **Less fixation on one topic:** an NPC repeating the same word/interest across their last several lines is now told to drop it (separate from, and in addition to, the existing no-repeats guardrails).
+- **Character Generation LLM actually used:** quick bios, schedules, traits and persona names now route through the Character Generation role exclusively (falling back to Meta only if Character Generation has no provider configured), instead of defaulting to Meta.
+- **Dashboard: import / mass-delete voices:** a new card on the Voices page lists every voice already in your Inworld or ElevenLabs account, lets you import the ones ViceNet doesn't know about yet (so they can be assigned to NPCs), and lets you bulk-delete voices from the provider itself.
+- **NPCs showing up in a car for visits, more reliably:** the road-node lookup this depends on can go unavailable for a whole session (an unhooked or faulted native); when that happens, car visits now fall back to spawning the car along a straight line out of sight instead of giving up and walking the NPC in on foot. Also stops burning a 3-second wait per attempt once that lookup is confirmed dead for the session.
+- **Pulled out of the car vs. got out:** a new `player_pulled_out` event fires when you're yanked out, distinct from a normal exit.
+- **Aware of your wanted level:** NPCs near you now carry an ongoing note of your current wanted stars (cops may show up, risky to be seen with you), not just a one-off reaction at the moment you're busted or wasted.
+
+## 2.0.5
+
+- **Persistent NPCs can die for good ("Persist after death", on by default; Settings, and per NPC on their page):** when the game reports a persistent NPC dead (not despawned):
+  - they're marked deceased: highlighted in red on the dashboard (NPC list, a "Deceased" filter, a banner on their page with how and when);
+  - the new `npc_death` event goes out on ViceNet's event bus (vn_id, name, cause, by_player, place) for triggers and mods;
+  - the narrator always says it (direct narration), and the people around react out loud;
+  - they and everyone who knew them get a memory of it;
+  - nobody brings them back: no respawns, recalls, visits, rides or texts;
+  - their chat moves to **Archived chats** on the phone (in game: a row at the bottom of Messages; on the dashboard's Phone page). Texts to them aren't delivered.
+  With it off, a death is handled like a despawn, as before.
+- **Bodyguards are wanted with you:** they no longer get the "no law role" flag, and they join your partner's relationship group (Lucia's / Jason's, learned when the partner is with you; yours until then). When you're wanted, the police treat them like your partner.
+- **Passenger seat, take 3:** the car next to you is now found from ViceNet's own drivers (the game's "closest vehicle" lookup can skip cars with someone in them, so E/F still went to the game and you jacked the driver).
+
+## 2.0.4
+
+- **Dismissed means dismissed:** stopping a follower now undoes everything that could keep them on your tail, even when ViceNet had lost track of them as a companion: your ped group, a pending get-in-the-car-and-follow, a car escort behind you, their ride. Someone in a car drives off; on foot they wander off. An errand that ends later no longer puts a dismissed follower back on your tail.
+- **Hit by a car, they say something, every time:** when someone you know (a follower, a companion, anyone ViceNet knows) gets hit, they always react out loud, in pain and shock (and at you, if you were driving). The narrator still describes it when narration is on.
+- **Accident scenes get a reaction:** when someone gets hit, a car or bike crashes, a car rolls over or catches fire near you, the people who saw it react out loud: your companions first, then whoever is closest. The first one always speaks, a second one half the time, and they remember what they saw.
+
+## 2.0.3
+
+- **You can get out again:** the key that gets you out of a ViceNet driver's car was being caught by the "hop in, don't carjack" handling and put you straight back in. It now leaves you alone while you're in a car, while the exit key is still held, and for 2.5 s after you get out.
+- **No more floating NPCs and cars:** someone (or a car) spawned away from you could hang in the air because the ground there wasn't loaded yet. Spawns now load the world's collision around themselves and drop, and cars are set on their wheels once the ground is there.
+- **Riding in their car, they know where they're going:**
+  - When you get in as their passenger and you've marked a place on the map, they drive you there.
+  - Otherwise they ask where you want to go; if you don't say (or mark it) within about 25 s, they go where their day takes them (their usual spot for this hour, else home) and tell you where that is.
+  - New `SetRideDestination` action: the driver sets or changes where the two of you are going (what you asked for, or where they're headed) and drives there; your map waypoint follows.
+  - Their prompt says who they're driving and where, so they always know.
+  - Get out on the way and the ride ends: they stop and say something.
+
+## 2.0.2
+
+- **No more carjacking your friends:** E or F (tapped or held) next to a car one of ViceNet's people is driving now never reaches the game: ViceNet seats you in a free passenger seat itself, and keeps steering you there for as long as you hold the key. Strangers' cars work as before.
+- **Seats:** new `SwitchSeat` (another passenger seat, or a given one) and `TakeDriverSeat` (slide over to the wheel when nobody's driving) actions. `LeaveVehicle` (get out of the car) says so more clearly, and stops first when driving.
+- **Following you by car:** `FollowPlayerInCar` gets their own car first (spawned if it isn't nearby) and drives it, so one ask is enough.
+- **Waiting in their car, and you take another one:** they stop waiting, assume you're going where the map says and follow you there.
+- **Friends come along as companions:** when a friend (or someone who knows and likes you) follows you, they get the companion/bodyguard package instead of the plain follow package.
+- **NPCs know what they're doing:** their prompt lists their current packages more plainly and the actions they took in the last 45 minutes (with details), so they don't repeat them or forget them.
+- **Their car is on record:** a car spawned for an NPC (or tagged as theirs) is stored on their persistent record, so they go back to that car.
+- **Visits:**
+  - Coming after you: VisitPlayer has `"intent": "hostile"` (only for someone who really has it in for you), and the Intel Director has a new story (off by default): an enemy comes looking for you. They start further off (150-260 m by car, 65 m on foot), send no texts, and attack when they reach you.
+  - Off-road: when you're far from any road, their car is parked by the nearest road and they walk the rest of the way from closer by. Near a road, they drive up and park next to you, as before.
+
 ## 2.0.1
 
 - **README rewritten in SkyrimNet's layout:** what ViceNet is, a five-step install (download from GitHub Releases, run `install.bat`, start your game in your usual launcher, open http://localhost:8080 and follow the Setup Wizard, press F3), choosing an AI (OpenRouter, your own cloud account, or local), highlights, then the full reference. New contributing and support section. INSTALL.txt has the same short steps.
