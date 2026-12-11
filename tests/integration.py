@@ -65,6 +65,9 @@ class LLM(BaseHTTPRequestHandler):
         elif "Pick a full name" in t: out = json.dumps({"first": "Mateo", "last": "Quintero", "nickname": "Teo"})
         elif "Answer with JSON only" in t and "the memory you keep" in t: out = json.dumps({"content": "Jason asked me to roll with him and I said yes.", "importance": 0.7, "emotion": "excited", "tags": ["jason", "follow"], "skip": False})
         elif "on-duty Vice City police officer" in t and "let me go" in t: out = "Alright, get out of here before I change my mind.\nACTION: ClearWantedLevel"
+        elif "your number" not in t and "what do you do for work" in t and "## Your turn" in t: out = "I fix boats down at the marina."
+        elif "your number" not in t and "you from around here" in t and "## Your turn" in t: out = "Born and raised in Little Haiti."
+        elif "your number" not in t and "how's your day going" in t and "## Your turn" in t: out = "Long day, but it's getting better."
         elif "your number" in t and "## Your turn" in t: out = "Yeah, sure, put it in your phone.\nACTION: GiveContactToPlayer"
         elif "texting" in t and "## The conversation so far" in t:
             out = "lol yeah im around. meet me right where you are\nACTION: MeetPlayer PARAMS: {\"place\": \"here\"}" if "you around" in t else "haha ok"
@@ -296,11 +299,21 @@ print("framework OK")
 # 9. Persistent NPCs: ask for a number -> GiveContactToPlayer -> ViceNet ID, Meta name, DOB; recall respawns.
 peds_m = [ped(A, 2, True, mk="0A0B0C0D0E0F1011"), ped(B, 40, False), ped(COP, 45, True, grp=0xA49E591C)]
 send(snapshot(peds_m)); time.sleep(0.3); send(snapshot(peds_m)); time.sleep(0.3)
+# 2.0.53: a number only after a real conversation (3+ lines each way) where numbers come up
+for line in ["how's your day going", "you from around here", "what do you do for work"]:
+    n0 = len([d for d in dialogue() if d.get("speaker_id") == A])
+    key(0x72); time.sleep(0.2)
+    for ch in f"{first_a} {line}": key(ord(ch.upper()), ord(ch))
+    key(0x0D)
+    wait_for(lambda: len([d for d in dialogue() if d.get("speaker_id") == A]) > n0, "a reply before the number", 10)
+    time.sleep(0.3)
+pre = {n["id"]: n["name"] for n in api("/api/npcs")["nearby"]}.get(A, "")
+want_name = pre if len(pre.split()) >= 2 else "Mateo Quintero"  # 2.0.53: someone with a last name keeps it
 key(0x72); time.sleep(0.2)
 for ch in f"{first_a} can I get your number": key(ord(ch.upper()), ord(ch))
 key(0x0D)
 wait_for(lambda: api("/api/fw/persistent")["personas"], "persisted after giving their number", 10)
-wait_for(lambda: api("/api/fw/persistent")["personas"][0]["name"] == "Mateo Quintero", "Meta role named them", 10)
+wait_for(lambda: api("/api/fw/persistent")["personas"][0]["name"] == want_name, "Meta role named them (or they kept their name)", 10)
 pp = api("/api/fw/persistent")["personas"][0]
 assert pp["vn_id"].startswith("vn-") and pp["dob"] and pp["model_key"] == "0A0B0C0D0E0F1011" and pp["nickname"] == "Teo", pp
 assert any(r["with"] == "player" and r["contact"] for r in pp["relations"]), pp["relations"]
@@ -313,7 +326,7 @@ assert r["how"] == "respawned" and has("SPAWN\t") and any(l.startswith("SPAWN") 
 send(snapshot([ped("9" * 32, 6, True, mk="0A0B0C0D0E0F1011"), ped(B, 40, False)])); time.sleep(0.4)
 assert len(api("/api/fw/persistent")["personas"]) == 1, "no duplicate after respawn"
 npc = [n for n in api("/api/fw/npcs")["nearby"] if n["UUID"] == "9" * 32][0]
-assert npc["vnId"] == pp["vn_id"] and npc["name"] == "Mateo Quintero", npc
+assert npc["vnId"] == pp["vn_id"] and npc["name"] == want_name, npc
 print("persistent NPCs OK:", pp["vn_id"], pp["name"], pp["dob"])
 
 # Phone: contacts, a text and its reply with a meeting, a phone-style notification, the Game Master's text.

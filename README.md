@@ -5,7 +5,7 @@ out loud, remember you, text you, come over and get on with their own lives.
 
 [**⬇ Download the latest release**](../../releases/latest) · [Changelog](CHANGELOG.md) · [Actions](docs/ACTIONS.md) · [Triggers](docs/TRIGGERS.md) · [API](docs/API.md)
 
-Current version: **2.0.16**
+Current version: **2.0.55**
 
 ---
 
@@ -64,7 +64,7 @@ can extend it through an HTTP API.
 
 You need GTA VI (story mode) with **larp / Ignition** and **VISE** already installed (see [Requirements](#requirements)).
 
-1. **Download** `ViceNet-2.0.16-vise.zip` from the [Releases](../../releases/latest) page and unzip it anywhere.
+1. **Download** `ViceNet-2.0.55-vise.zip` from the [Releases](../../releases/latest) page and unzip it anywhere.
 2. **Run `install.bat`** from the unzipped folder. It finds your game loader by itself (or drag the loader's folder onto the window).
 3. **Start your game** in your usual launcher (larp / Ignition).
 4. **Open [http://localhost:8080](http://localhost:8080)** in your browser and follow the Setup Wizard.

@@ -21,3 +21,5 @@ EXPORTS
   GetLastError
   CreateThread
   GetCurrentThreadId
+  TryAcquireSRWLockShared
+  ReleaseSRWLockShared

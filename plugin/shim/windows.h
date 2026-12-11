@@ -107,6 +107,12 @@ WINIMPORT BOOL WINAPI PostThreadMessageW(DWORD, UINT, uint64_t, int64_t);
 WINIMPORT HANDLE WINAPI CreateThread(void*, SIZE_T, THREADPROC_, LPVOID, DWORD, DWORD*);
 WINIMPORT DWORD WINAPI GetCurrentThreadId(void);
 // user32
+typedef struct { WORD wVk; WORD wScan; DWORD dwFlags; DWORD time; uint64_t dwExtraInfo; } KEYBDINPUT_;
+typedef struct { DWORD type; DWORD _pad; union { KEYBDINPUT_ ki; uint8_t _u[32]; }; } INPUT_;
+WINIMPORT UINT   WINAPI SendInput(UINT, INPUT_*, int);
+WINIMPORT UINT   WINAPI MapVirtualKeyA(UINT, UINT);
+WINIMPORT unsigned char WINAPI TryAcquireSRWLockShared(void*);
+WINIMPORT void   WINAPI ReleaseSRWLockShared(void*);
 WINIMPORT BOOL   WINAPI GetKeyboardState(BYTE*);
 WINIMPORT int    WINAPI ToUnicode(UINT, UINT, const BYTE*, WCHAR*, int, UINT);
 WINIMPORT short  WINAPI GetAsyncKeyState(int);

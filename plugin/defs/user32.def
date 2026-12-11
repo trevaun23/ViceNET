@@ -11,3 +11,5 @@ EXPORTS
   UnhookWindowsHookEx
   GetMessageW
   PostThreadMessageW
+  SendInput
+  MapVirtualKeyA
