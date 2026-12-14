@@ -16,6 +16,32 @@
 
 Not tested in the game yet.
 
+# ViceNet changelog
+
+## 2.1.21
+
+**Companions on a boat with no seat left for them**
+- They used to stay behind on the dock or in the water. Now, once you're aboard a boat that has no free seat for someone, they're brought aboard wherever they are: on the dock, far behind, or in the water.
+- They ride standing on deck, near you, a little toward the middle of the boat, side by side when there are more of them. They're held to the boat so they don't fall off at speed.
+- When you get off (or into another vehicle), they're let go where they stand and follow you as usual.
+- Companions who do have a seat still get put in it, as before.
+- Not tested in the game: where "on deck" lands depends on the boat's shape. On a very small boat they may stand partly in the hull or over the water at the back. Tell me which boat if so.
+
+**RageMC's PR #5: Leonida Living World, merged and wired in**
+- **Its 15 triggers are added to your triggers once**: companions checking on you when you're hurt, gas-stop and respray banter, comments on walking inside, relief after losing the cops, a chase bond written into companions' bios, police calls and robberies remembered, and witnesses' inner thoughts.
+  - Six start off, each with the reason in its description, and you can switch them on on the Triggers page:
+    - Town, district and weather comments: ViceNet's own Area and Weather reactions already do these, so you'd hear two.
+    - Bystanders at fights and explosions: ViceNet's own witness reactions already do these.
+    - The brawl-rivalry bio: a fight's target can be one of your companions, and it would write a grudge against you into their bio.
+  - All 15 load: their event types and fields all exist in ViceNet.
+- **Its script runs when you turn it on (Triggers page, off by default).** ViceNet starts it with uv and its own Python, downloaded the first time.
+  - It includes the drama director (texts from contacts in quiet stretches), the nemesis system (threat texts and visits), street rumors and reputation, "take me to…" voice GPS, and your voice's loudness from the microphone (volume only, nothing recorded).
+  - One change: a fight with one of your companions never makes them a nemesis.
+  - I ran it here against ViceNet: it registers, connects to the event stream, indexes the GPS locations and sets its prompt values.
+- **Its prompt lines are now in the world-awareness prompt.** They're guarded, so they only appear while the script runs: grudges, rumors, reputation, nemeses, promises, moods, voice tone.
+  - The PR's snippet wrote them as function calls (`street_rumors()`), which errors in ViceNet's templates once the values exist. Here they're plain values.
+- `tools/leonida_living_world` is kept exactly as in the PR.
+
 ## 2.1.20
 
 **Companions never fight you, every frame**
