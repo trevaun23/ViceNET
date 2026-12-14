@@ -16,6 +16,17 @@
 
 Not tested in the game yet.
 
+## 2.1.24 - NPCs stop dwelling on old memories
+
+Your log from tonight (Wanda's prompts) showed why NPCs kept circling back to old events: every single prompt carried the same long "what you've been up to" summary from two hours earlier (the Harrelson Building, the sidewalk), and the memory search kept pulling the same old memories line after line. Nearby NPCs were also being handed their own "I thought:" notes from a minute ago, which fed loops like the Rebla-in-the-rain and follower-count talk.
+
+- Memory retrieval: a memory that already came up in the last 20 minutes is ranked much lower unless it closely matches what's being said now, so the same event doesn't resurface every line.
+- An NPC's own "I thought:" notes from the last 15 minutes are no longer fed back to them as memories.
+- "What you've been up to" now covers the last 6 hours (was 12), at most 2 entries, each cut to 200 characters, and is labelled as background: NPCs know what you've been doing together but are told not to retell it or steer back to it.
+- New prompt rule: stay in the present; once an earlier event has been brought up in the last few lines, drop it unless you ask about it.
+- The "Memories that come to mind" section now tells NPCs to use a memory only if it fits what's being said right now.
+- Prompt files you haven't edited update automatically; edited ones keep your text.
+
 ## 2.1.23
 
 **Game Assets > Clothing**
