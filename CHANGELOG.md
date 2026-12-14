@@ -16,6 +16,19 @@
 
 Not tested in the game yet.
 
+## 2.1.23
+
+**Game Assets > Clothing**
+- A new Clothing tab lists all 4,859 clothing pieces in the game. Each one has:
+  - its id (the 8 hex digits Hot-CofVIe's menu shows)
+  - its category (T-shirts & shirts, shoes, hats & caps…)
+  - its name and style, plus the Brazilian Portuguese name and style
+- You can pick a category or search any word: an id, a name, a color, or a Portuguese word.
+- The lists ship with ViceNet in `gamedata\runtime\items`: `clothing.tsv`, and Hot-CofVIeNet's `clothing_names.tsv`.
+- All 4,813 pieces named in `clothing_names.tsv` are in `clothing.tsv`, with the same names.
+- A `clothing_names.tsv` you keep next to ViceNet.exe (names you gave pieces at http://127.0.0.1:5140/clothing) is read last. Its names are shown as each piece's menu name, and a piece only it has is added.
+- Six categories have no name in the game's data. They show as "Other (category <id>)".
+
 ## 2.1.22
 
 **Every mod using the API is on the Plugin Hub**
