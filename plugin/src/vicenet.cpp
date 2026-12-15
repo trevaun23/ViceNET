@@ -27,7 +27,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.1.28"
+#define VN_VERSION "2.1.29"
 
 namespace {
 
@@ -6023,6 +6023,7 @@ local function save()
   vise.storage.set("out", SESSION .. "|" .. INST .. "|" .. (registered and "1" or "0") .. "|" .. (phoneOk() and "1" or "0") .. "|" .. (hudOk() and "1" or "0") .. (audOk() and "a" or "") .. "|" .. table.concat(evs, ";"))
 end
 local function event(s)
+  vise.log("ViceNet page: " .. tostring(s))  -- (2.1.29) every change, so a lost one shows where it stopped
   evn += 1
   table.insert(evs, tostring(evn) .. ":" .. clean(s))
   while #evs > 12 do table.remove(evs, 1) end
@@ -6588,7 +6589,7 @@ void appPoll() {
     char path[600]; scpy(path, g_scriptsDir, sizeof(path)); appendS(path, sizeof(path), ".data\\vicenet_apps.json");
     HANDLE f = CreateFileA(path, GENERIC_READ, 7, nullptr, OPEN_EXISTING, 0x80, nullptr);
     if (f == INVALID_HANDLE_VALUE) return;
-    char buf[4096]; DWORD rd = 0; ReadFile(f, buf, sizeof(buf) - 1, &rd, nullptr); CloseHandle(f);
+    static char buf[32768]; DWORD rd = 0; ReadFile(f, buf, sizeof(buf) - 1, &rd, nullptr); CloseHandle(f);  // (2.1.29) was 4 KB: a bigger storage file cut "out" off
     buf[rd] = 0;
     // {"out":"SESSION|INST|kit|phone|hud|n:ev;n:ev"} (2.0.77: hud)
     const char* p = buf;

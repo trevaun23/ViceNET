@@ -1,5 +1,17 @@
 # ViceNet changelog
 
+## 2.1.29
+
+- **Live Feed: who did each call, in words.** Every AI line now shows the job in its colour (DIALOGUE, ACTION, META, GAME MASTER, MEMORY, CHARACTER BIO, VISION, COMBAT LINES...), then the provider, model, latency and cost. The search box also matches job, provider and model ("game master", "openrouter", "action").
+- **IntelEngine grudges need a real reason.** A "grudge" story only picks someone with an actual reason: a nemesis record (you knocked them out or beat them) or a memory of you that's hostile. That reason is what they say. Before, an attraction memory could start a grudge.
+- **Attackers always speak.** A story attacker who's already in combat when they get close still says why they came: the line goes out as a fight line instead of being dropped.
+- **Companions' fight shouts.** Only a companion who is actually fighting, or close to a fight you're in, shouts. Each person waits at least 12 s between shouts, so no more lines repeating with no fight going on.
+- **Junk thoughts dropped.** Thoughts that echo their instructions ("Max 25 words. ---", "# Thinking") are thrown away.
+- **F5 removed.** The F5 key no longer opens the settings page; the "Key: ViceNet menu" setting is gone. The page is still on VISE's Mods page (F10) and on the dashboard.
+- **In-game settings page: diagnostics.** Changes made on the in-game page are now logged on both sides ("ViceNet page: ...", "in-game page event: ..."), and the plugin reads up to 32 KB of page events (4 KB before). I haven't found why toggles there didn't stick, so the next log will show where they stop.
+- **Strangers don't know names.** When someone writes a line from events, triggers, overheard talk or a fight, the names of people they don't know become how those people look ("a young woman started a fight"). They know a name if they're together, both your companions, acquainted or closer (enemies too), or heard the name said within earshot this session. Words actually heard in quotes stay as they are. Game Master scenes do the same for people neither of them knows. In a scene where only one of them knows your name, the other is told not to say it.
+- **Talking to the person, not about them.** Dialogue and witness reactions now get where the people in a recent event are: within 8 m, they hear every word, so the line is said TO them ("hey, stop that!"); within 20 m, it's said to them or kept low; farther away, it can be about them.
+
 ## 2.1.28 - IntelEngine crime stories and nemeses, memories, outfits, Live Feed, companions in fights
 
 Everything here builds and passes the test suite. None of it has been tried in the game yet.
