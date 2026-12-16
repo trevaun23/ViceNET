@@ -1,0 +1,380 @@
+[
+  {
+    "id": "ifruit",
+    "name": "iFruit",
+    "category": "Technology and Digital Services",
+    "description": "Consumer electronics and smartphone brand",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "whatup",
+    "name": "WhatUp",
+    "category": "Technology and Digital Services",
+    "description": "Instant messaging and communication platform",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "snapmatic",
+    "name": "Snapmatic",
+    "category": "Technology and Digital Services",
+    "description": "Photography and social networking platform",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "buckme",
+    "name": "BuckMe",
+    "category": "Technology and Digital Services",
+    "description": "Digital financial services and money management",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "rydeme",
+    "name": "RydeMe",
+    "category": "Technology and Digital Services",
+    "description": "Ride-hailing and transportation service",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "scooter_bros",
+    "name": "Scooter Bros",
+    "category": "Technology and Digital Services",
+    "description": "Vehicle delivery and related services",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "waink",
+    "name": "WAiNK",
+    "category": "Technology and Digital Services",
+    "description": "Vehicle information and scanning application",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "sahara",
+    "name": "Sahara",
+    "category": "Technology and Digital Services",
+    "description": "Online retail and e-commerce",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "lifeinvader",
+    "name": "Lifeinvader",
+    "category": "Technology and Digital Services",
+    "description": "Social networking company",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "bleeter",
+    "name": "Bleeter",
+    "category": "Technology and Digital Services",
+    "description": "Social media platform",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "fleeca",
+    "name": "Fleeca",
+    "category": "Banking and Finance",
+    "description": "Consumer banking",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "maze_bank",
+    "name": "Maze Bank",
+    "category": "Banking and Finance",
+    "description": "Banking and financial services",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "bank_of_liberty",
+    "name": "Bank of Liberty",
+    "category": "Banking and Finance",
+    "description": "American banking institution",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "lombank",
+    "name": "Lombank",
+    "category": "Banking and Finance",
+    "description": "Banking and financial services",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "gruppe_sechs",
+    "name": "Gruppe Sechs",
+    "category": "Banking and Finance",
+    "description": "Private security and secure transportation",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "burger_shot",
+    "name": "Burger Shot",
+    "category": "Food and Restaurants",
+    "description": "Fast-food hamburger restaurant chain",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "cluckin_bell",
+    "name": "Cluckin’ Bell",
+    "category": "Food and Restaurants",
+    "description": "Fast-food chicken restaurant chain",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "up_n_atom",
+    "name": "Up-n-Atom",
+    "category": "Food and Restaurants",
+    "description": "Fast-food restaurant chain",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "pizza_this",
+    "name": "Pizza This",
+    "category": "Food and Restaurants",
+    "description": "Pizza restaurant chain",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "sprunk",
+    "name": "Sprunk",
+    "category": "Beverages",
+    "description": "Carbonated soft drink",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "ecola",
+    "name": "eCola",
+    "category": "Beverages",
+    "description": "Carbonated cola beverage",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "pisswasser",
+    "name": "Pisswasser",
+    "category": "Beverages",
+    "description": "Beer brand",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "patriot",
+    "name": "Patriot",
+    "category": "Beverages",
+    "description": "American beer brand",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "logger",
+    "name": "Logger",
+    "category": "Beverages",
+    "description": "Beer brand",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "ammu_nation",
+    "name": "Ammu-Nation",
+    "category": "Retail and Consumer Goods",
+    "description": "Firearms retailer",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "binco",
+    "name": "Binco",
+    "category": "Retail and Consumer Goods",
+    "description": "Affordable clothing retailer",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "suburban",
+    "name": "Suburban",
+    "category": "Retail and Consumer Goods",
+    "description": "Casual clothing retailer",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "ponsonbys",
+    "name": "Ponsonbys",
+    "category": "Retail and Consumer Goods",
+    "description": "Luxury clothing retailer",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "24_7",
+    "name": "24/7",
+    "category": "Retail and Consumer Goods",
+    "description": "Convenience store chain",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "ltd",
+    "name": "LTD",
+    "category": "Retail and Consumer Goods",
+    "description": "Fuel stations and convenience stores",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "ron",
+    "name": "RON",
+    "category": "Retail and Consumer Goods",
+    "description": "Petroleum and fuel company",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "globe_oil",
+    "name": "Globe Oil",
+    "category": "Retail and Consumer Goods",
+    "description": "Petroleum and fuel company",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "weazel_news",
+    "name": "Weazel News",
+    "category": "Entertainment and Media",
+    "description": "National television news organisation",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "the_leonida_journal",
+    "name": "The Leonida Journal",
+    "category": "Entertainment and Media",
+    "description": "Local news publication",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "mega_noticias",
+    "name": "Mega Noticias",
+    "category": "Entertainment and Media",
+    "description": "Spanish-language news organisation",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "fame_or_shame",
+    "name": "Fame or Shame",
+    "category": "Entertainment and Media",
+    "description": "Reality television entertainment franchise",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "republican_space_rangers",
+    "name": "Republican Space Rangers",
+    "category": "Entertainment and Media",
+    "description": "Entertainment programme",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "allied_crystal",
+    "name": "Allied Crystal",
+    "category": "Leonida Businesses",
+    "description": "Sugar refining and industrial employer in Ambrosia",
+    "canonStatus": "official_material",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "only_raw_records",
+    "name": "Only Raw Records",
+    "category": "Leonida Businesses",
+    "description": "Vice City music recording label",
+    "canonStatus": "official_material",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "jack_of_hearts",
+    "name": "Jack of Hearts",
+    "category": "Leonida Businesses",
+    "description": "Vice City strip club associated with Boobie Ike",
+    "canonStatus": "official_material",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "vice_city_real_estate",
+    "name": "Vice City Real Estate",
+    "category": "Leonida Businesses",
+    "description": "Property-related commercial service",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "paradise_taxi",
+    "name": "Paradise Taxi",
+    "category": "Leonida Businesses",
+    "description": "Transportation service",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  }
+]

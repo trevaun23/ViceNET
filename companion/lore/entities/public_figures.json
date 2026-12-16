@@ -1,0 +1,92 @@
+[
+  {
+    "id": "jason_duval",
+    "name": "Jason Duval",
+    "description": "Former military serviceman involved in Leonida’s criminal underworld",
+    "canonStatus": "official_material",
+    "knowledgeScope": "private",
+    "recognitionRequiresEvidence": true,
+    "descriptionAccess": "private"
+  },
+  {
+    "id": "lucia_caminos",
+    "name": "Lucia Caminos",
+    "description": "Former inmate seeking a better life",
+    "canonStatus": "official_material",
+    "knowledgeScope": "private",
+    "recognitionRequiresEvidence": true,
+    "descriptionAccess": "private"
+  },
+  {
+    "id": "cal_hampton",
+    "name": "Cal Hampton",
+    "description": "Jason’s friend and an associate of Brian Heder",
+    "canonStatus": "official_material",
+    "knowledgeScope": "private",
+    "recognitionRequiresEvidence": true,
+    "descriptionAccess": "private"
+  },
+  {
+    "id": "boobie_ike",
+    "name": "Boobie Ike",
+    "description": "Vice City businessman associated with property, nightlife and music",
+    "canonStatus": "official_material",
+    "knowledgeScope": "public",
+    "recognitionRequiresEvidence": true,
+    "descriptionAccess": "public_reputation_only"
+  },
+  {
+    "id": "dre_quan_priest",
+    "name": "Dre’Quan Priest",
+    "description": "Music entrepreneur associated with Only Raw Records",
+    "canonStatus": "official_material",
+    "knowledgeScope": "public",
+    "recognitionRequiresEvidence": true,
+    "descriptionAccess": "public_reputation_only"
+  },
+  {
+    "id": "bae_luxe",
+    "name": "Bae-Luxe",
+    "description": "Rap artist and member of Real Dimez",
+    "canonStatus": "official_material",
+    "knowledgeScope": "public",
+    "recognitionRequiresEvidence": true,
+    "descriptionAccess": "public_reputation_only"
+  },
+  {
+    "id": "roxy",
+    "name": "Roxy",
+    "description": "Rap artist and member of Real Dimez",
+    "canonStatus": "official_material",
+    "knowledgeScope": "public",
+    "recognitionRequiresEvidence": true,
+    "descriptionAccess": "public_reputation_only"
+  },
+  {
+    "id": "raul_bautista",
+    "name": "Raul Bautista",
+    "description": "Experienced bank robber",
+    "canonStatus": "official_material",
+    "knowledgeScope": "private",
+    "recognitionRequiresEvidence": true,
+    "descriptionAccess": "private"
+  },
+  {
+    "id": "brian_heder",
+    "name": "Brian Heder",
+    "description": "Longtime smuggler associated with the Leonida Keys",
+    "canonStatus": "official_material",
+    "knowledgeScope": "private",
+    "recognitionRequiresEvidence": true,
+    "descriptionAccess": "private"
+  },
+  {
+    "id": "lori_heder",
+    "name": "Lori Heder",
+    "description": "Brian Heder’s wife",
+    "canonStatus": "official_material",
+    "knowledgeScope": "private",
+    "recognitionRequiresEvidence": true,
+    "descriptionAccess": "private"
+  }
+]

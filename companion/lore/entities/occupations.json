@@ -1,0 +1,270 @@
+{
+  "canonStatus": "simulation",
+  "regionalPools": {
+    "Vice City": [
+      {
+        "id": "banker",
+        "name": "Banker"
+      },
+      {
+        "id": "accountant",
+        "name": "Accountant"
+      },
+      {
+        "id": "bartender",
+        "name": "Bartender"
+      },
+      {
+        "id": "security_guard",
+        "name": "Security guard"
+      },
+      {
+        "id": "attorney",
+        "name": "Attorney"
+      },
+      {
+        "id": "influencer",
+        "name": "Influencer"
+      },
+      {
+        "id": "realtor",
+        "name": "Realtor"
+      },
+      {
+        "id": "musician",
+        "name": "Musician"
+      },
+      {
+        "id": "construction_worker",
+        "name": "Construction worker"
+      },
+      {
+        "id": "software_developer",
+        "name": "Software developer"
+      },
+      {
+        "id": "nurse",
+        "name": "Nurse"
+      },
+      {
+        "id": "hotel_manager",
+        "name": "Hotel manager"
+      }
+    ],
+    "Vice Beach": [
+      {
+        "id": "lifeguard",
+        "name": "Lifeguard"
+      },
+      {
+        "id": "fitness_instructor",
+        "name": "Fitness instructor"
+      },
+      {
+        "id": "model",
+        "name": "Model"
+      },
+      {
+        "id": "hotel_employee",
+        "name": "Hotel employee"
+      },
+      {
+        "id": "club_promoter",
+        "name": "Club promoter"
+      },
+      {
+        "id": "bartender",
+        "name": "Bartender"
+      },
+      {
+        "id": "property_manager",
+        "name": "Property manager"
+      },
+      {
+        "id": "entertainer",
+        "name": "Entertainer"
+      }
+    ],
+    "Leonida Keys": [
+      {
+        "id": "fisherman",
+        "name": "Fisherman"
+      },
+      {
+        "id": "boat_mechanic",
+        "name": "Boat mechanic"
+      },
+      {
+        "id": "marina_operator",
+        "name": "Marina operator"
+      },
+      {
+        "id": "diving_instructor",
+        "name": "Diving instructor"
+      },
+      {
+        "id": "charter_captain",
+        "name": "Charter captain"
+      },
+      {
+        "id": "restaurant_owner",
+        "name": "Restaurant owner"
+      },
+      {
+        "id": "hotel_employee",
+        "name": "Hotel employee"
+      }
+    ],
+    "Port Gellhorn": [
+      {
+        "id": "mechanic",
+        "name": "Mechanic"
+      },
+      {
+        "id": "truck_driver",
+        "name": "Truck driver"
+      },
+      {
+        "id": "motel_receptionist",
+        "name": "Motel receptionist"
+      },
+      {
+        "id": "retail_clerk",
+        "name": "Retail clerk"
+      },
+      {
+        "id": "warehouse_worker",
+        "name": "Warehouse worker"
+      },
+      {
+        "id": "bartender",
+        "name": "Bartender"
+      },
+      {
+        "id": "contractor",
+        "name": "Contractor"
+      }
+    ],
+    "Ambrosia": [
+      {
+        "id": "factory_worker",
+        "name": "Factory worker"
+      },
+      {
+        "id": "farmer",
+        "name": "Farmer"
+      },
+      {
+        "id": "agricultural_labourer",
+        "name": "Agricultural labourer"
+      },
+      {
+        "id": "industrial_engineer",
+        "name": "Industrial engineer"
+      },
+      {
+        "id": "electrician",
+        "name": "Electrician"
+      },
+      {
+        "id": "machine_operator",
+        "name": "Machine operator"
+      }
+    ],
+    "Grassrivers": [
+      {
+        "id": "airboat_operator",
+        "name": "Airboat operator"
+      },
+      {
+        "id": "wildlife_officer",
+        "name": "Wildlife officer"
+      },
+      {
+        "id": "fisherman",
+        "name": "Fisherman"
+      },
+      {
+        "id": "park_employee",
+        "name": "Park employee"
+      },
+      {
+        "id": "tour_guide",
+        "name": "Tour guide"
+      },
+      {
+        "id": "conservation_worker",
+        "name": "Conservation worker"
+      }
+    ],
+    "Mount Kalaga": [
+      {
+        "id": "park_ranger",
+        "name": "Park ranger"
+      },
+      {
+        "id": "forestry_worker",
+        "name": "Forestry worker"
+      },
+      {
+        "id": "hunting_guide",
+        "name": "Hunting guide"
+      },
+      {
+        "id": "mechanic",
+        "name": "Mechanic"
+      },
+      {
+        "id": "outdoor_recreation_instructor",
+        "name": "Outdoor recreation instructor"
+      }
+    ]
+  },
+  "incomeBands": [
+    {
+      "name": "Financially distressed",
+      "minUSD": 0,
+      "maxExclusiveUSD": 18000
+    },
+    {
+      "name": "Low income",
+      "minUSD": 18000,
+      "maxExclusiveUSD": 32000
+    },
+    {
+      "name": "Working class",
+      "minUSD": 32000,
+      "maxExclusiveUSD": 50000
+    },
+    {
+      "name": "Lower middle class",
+      "minUSD": 50000,
+      "maxExclusiveUSD": 75000
+    },
+    {
+      "name": "Middle class",
+      "minUSD": 75000,
+      "maxExclusiveUSD": 110000
+    },
+    {
+      "name": "Upper middle class",
+      "minUSD": 110000,
+      "maxExclusiveUSD": 200000
+    },
+    {
+      "name": "Affluent",
+      "minUSD": 200000,
+      "maxExclusiveUSD": 500000
+    },
+    {
+      "name": "Wealthy",
+      "minUSD": 500000,
+      "maxExclusiveUSD": 2000000
+    },
+    {
+      "name": "Extremely wealthy",
+      "minUSD": 2000000,
+      "maxExclusiveUSD": null
+    }
+  ]
+}

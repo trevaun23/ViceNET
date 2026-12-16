@@ -1,0 +1,96 @@
+[
+  {
+    "id": "allied_crystal_refinery",
+    "name": "Allied Crystal Sugar Refinery",
+    "category": "business",
+    "description": "A major sugar refinery and significant employer in Ambrosia.",
+    "canonStatus": "official_material",
+    "knowledgeScope": "public",
+    "localAvailability": "official_material",
+    "subcategory": "industrial",
+    "region": "Ambrosia",
+    "county": "Kelly County",
+    "countyStatus": "unverified",
+    "familiarity": {
+      "local": 95,
+      "county": 75,
+      "state": 35,
+      "national": 5
+    },
+    "relevantOccupations": [
+      "factory_worker",
+      "farmer",
+      "truck_driver",
+      "industrial_engineer"
+    ],
+    "keywords": [
+      "sugar",
+      "refinery",
+      "factory",
+      "employment",
+      "agriculture",
+      "Ambrosia"
+    ],
+    "importance": 0.75
+  },
+  {
+    "id": "only_raw_records",
+    "name": "Only Raw Records",
+    "category": "Leonida Businesses",
+    "description": "Vice City music recording label",
+    "canonStatus": "official_material",
+    "knowledgeScope": "public",
+    "localAvailability": "official_material",
+    "region": "Vice City"
+  },
+  {
+    "id": "jack_of_hearts",
+    "name": "Jack of Hearts",
+    "category": "Leonida Businesses",
+    "description": "Vice City strip club associated with Boobie Ike",
+    "canonStatus": "official_material",
+    "knowledgeScope": "public",
+    "localAvailability": "official_material",
+    "region": "Vice City"
+  },
+  {
+    "id": "vice_city_real_estate",
+    "name": "Vice City Real Estate",
+    "category": "Leonida Businesses",
+    "description": "Property-related commercial service",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "paradise_taxi",
+    "name": "Paradise Taxi",
+    "category": "Leonida Businesses",
+    "description": "Transportation service",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public",
+    "localAvailability": "unverified"
+  },
+  {
+    "id": "cellerica",
+    "name": "Cellerica",
+    "category": "business",
+    "description": "Cellerica: an organisation with its own Cellerica Center and a mansion, its own staff (executives, security, bartenders, tour guides) and a following of recruits and devoted members, some of whom live at the mansion. It sells branded athletic wear (crop tops, training shorts, caps). From the game's own ped models, clothing and map; nothing more is known.",
+    "canonStatus": "official_material",
+    "knowledgeScope": "public",
+    "localAvailability": "official_material",
+    "subcategory": "organisation",
+    "familiarity": {
+      "local": 70,
+      "county": 50,
+      "state": 30,
+      "national": 10
+    },
+    "relevantOccupations": [],
+    "keywords": [
+      "cellerica",
+      "cellerica center"
+    ],
+    "importance": 0.5
+  }
+]

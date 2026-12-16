@@ -1,0 +1,311 @@
+{
+  "canonStatus": "simulation",
+  "notes": "Proposed Florida-inspired numbering plan from the earlier discussion. Not official game area codes; overlapping assignments are intentional. Use fictional 555-0100 through 555-0199 numbers if representing telephone numbers outside a local game-only system.",
+  "areaCodeGroups": [
+    {
+      "codes": [
+        239
+      ],
+      "locations": [
+        "Kelly County",
+        "Capri",
+        "Belville",
+        "Belpoint"
+      ]
+    },
+    {
+      "codes": [
+        305,
+        786,
+        645
+      ],
+      "locations": [
+        "Vice City",
+        "Vice Beach",
+        "Hamlet",
+        "Leonida Keys",
+        "Vice-Dale County"
+      ]
+    },
+    {
+      "codes": [
+        321
+      ],
+      "locations": [
+        "Northern Leonard County"
+      ]
+    },
+    {
+      "codes": [
+        352
+      ],
+      "locations": [
+        "Belville",
+        "Watson Bay",
+        "Mount Kalaga"
+      ]
+    },
+    {
+      "codes": [
+        386
+      ],
+      "locations": [
+        "Lummox County",
+        "Mount Kalaga"
+      ]
+    },
+    {
+      "codes": [
+        407,
+        689
+      ],
+      "locations": [
+        "Ambrosia",
+        "Inland Leonard County"
+      ]
+    },
+    {
+      "codes": [
+        561,
+        728
+      ],
+      "locations": [
+        "North Beaches",
+        "Northern Leonard County"
+      ]
+    },
+    {
+      "codes": [
+        656,
+        813
+      ],
+      "locations": [
+        "Port Gellhorn",
+        "Kelly County"
+      ]
+    },
+    {
+      "codes": [
+        727
+      ],
+      "locations": [
+        "Port Gellhorn",
+        "Bocamar Bridge area"
+      ]
+    },
+    {
+      "codes": [
+        772
+      ],
+      "locations": [
+        "Northern Leonard County"
+      ]
+    },
+    {
+      "codes": [
+        850,
+        448
+      ],
+      "locations": [
+        "Port Gellhorn",
+        "Northern Leonida"
+      ]
+    },
+    {
+      "codes": [
+        863
+      ],
+      "locations": [
+        "Ambrosia",
+        "Lake Leonida",
+        "Capri"
+      ]
+    },
+    {
+      "codes": [
+        904,
+        324
+      ],
+      "locations": [
+        "Lummox County",
+        "Northeastern Leonida"
+      ]
+    },
+    {
+      "codes": [
+        941
+      ],
+      "locations": [
+        "Kelly County",
+        "Southern Port Gellhorn region"
+      ]
+    },
+    {
+      "codes": [
+        954,
+        754
+      ],
+      "locations": [
+        "Leonard County",
+        "Waning Sands"
+      ]
+    }
+  ],
+  "locationDefaults": [
+    {
+      "location": "Vice City",
+      "primary": 305,
+      "alternatives": [
+        786,
+        645
+      ]
+    },
+    {
+      "location": "Vice Beach",
+      "primary": 786,
+      "alternatives": [
+        305,
+        645
+      ]
+    },
+    {
+      "location": "Vice-Dale County",
+      "primary": 305,
+      "alternatives": [
+        786,
+        645
+      ]
+    },
+    {
+      "location": "Hamlet",
+      "primary": 305,
+      "alternatives": [
+        786
+      ]
+    },
+    {
+      "location": "Leonida Keys",
+      "primary": 305,
+      "alternatives": [
+        786,
+        645
+      ]
+    },
+    {
+      "location": "Mariana County",
+      "primary": 305,
+      "alternatives": [
+        786,
+        239
+      ]
+    },
+    {
+      "location": "Port Gellhorn",
+      "primary": 850,
+      "alternatives": [
+        448,
+        813,
+        656,
+        727
+      ]
+    },
+    {
+      "location": "Kelly County",
+      "primary": 239,
+      "alternatives": [
+        941,
+        813,
+        656
+      ]
+    },
+    {
+      "location": "Capri",
+      "primary": 863,
+      "alternatives": [
+        239
+      ]
+    },
+    {
+      "location": "Belville",
+      "primary": 239,
+      "alternatives": [
+        352
+      ]
+    },
+    {
+      "location": "Belpoint",
+      "primary": 239,
+      "alternatives": []
+    },
+    {
+      "location": "Watson Bay",
+      "primary": 352,
+      "alternatives": []
+    },
+    {
+      "location": "Ambrosia",
+      "primary": 863,
+      "alternatives": [
+        407,
+        689
+      ]
+    },
+    {
+      "location": "Lake Leonida",
+      "primary": 863,
+      "alternatives": [
+        561,
+        728
+      ]
+    },
+    {
+      "location": "Grassrivers",
+      "primary": 239,
+      "alternatives": [
+        305,
+        863
+      ]
+    },
+    {
+      "location": "Leonard County",
+      "primary": 954,
+      "alternatives": [
+        754,
+        561,
+        728,
+        772,
+        321
+      ]
+    },
+    {
+      "location": "Waning Sands",
+      "primary": 954,
+      "alternatives": [
+        754
+      ]
+    },
+    {
+      "location": "North Beaches",
+      "primary": 561,
+      "alternatives": [
+        728
+      ]
+    },
+    {
+      "location": "Mount Kalaga",
+      "primary": 386,
+      "alternatives": [
+        352,
+        850
+      ]
+    },
+    {
+      "location": "Lummox County",
+      "primary": 904,
+      "alternatives": [
+        324,
+        386
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+[
+  {
+    "id": "vice_city_police_department_vcpd",
+    "name": "Vice City Police Department (VCPD)",
+    "description": "Municipal law enforcement",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public"
+  },
+  {
+    "id": "port_gellhorn_police_department",
+    "name": "Port Gellhorn Police Department",
+    "description": "Municipal law enforcement",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public"
+  },
+  {
+    "id": "county_sheriff_s_offices",
+    "name": "County sheriff’s offices",
+    "description": "County law enforcement",
+    "canonStatus": "simulation",
+    "knowledgeScope": "public"
+  },
+  {
+    "id": "federal_investigation_bureau_fib",
+    "name": "Federal Investigation Bureau (FIB)",
+    "description": "Federal investigative agency",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "id": "international_affairs_agency_iaa",
+    "name": "International Affairs Agency (IAA)",
+    "description": "Federal intelligence agency",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "id": "united_states_coast_guard",
+    "name": "United States Coast Guard",
+    "description": "Maritime service",
+    "canonStatus": "unverified",
+    "knowledgeScope": "public"
+  },
+  {
+    "id": "schools",
+    "name": "Schools",
+    "description": "Education",
+    "canonStatus": "simulation",
+    "knowledgeScope": "public"
+  },
+  {
+    "id": "hospitals",
+    "name": "Hospitals",
+    "description": "Healthcare",
+    "canonStatus": "simulation",
+    "knowledgeScope": "public"
+  },
+  {
+    "id": "courts",
+    "name": "Courts",
+    "description": "Judiciary",
+    "canonStatus": "simulation",
+    "knowledgeScope": "public"
+  },
+  {
+    "id": "correctional_facilities",
+    "name": "Correctional facilities",
+    "description": "Corrections",
+    "canonStatus": "simulation",
+    "knowledgeScope": "public"
+  },
+  {
+    "id": "fire_departments",
+    "name": "Fire departments",
+    "description": "Emergency response",
+    "canonStatus": "simulation",
+    "knowledgeScope": "public"
+  },
+  {
+    "id": "ambulance_services",
+    "name": "Ambulance services",
+    "description": "Emergency medical response",
+    "canonStatus": "simulation",
+    "knowledgeScope": "public"
+  }
+]

@@ -1,0 +1,73 @@
+{
+  "namedFactions": [],
+  "archetypes": [
+    {
+      "id": "street_gangs",
+      "name": "Street gangs",
+      "canonStatus": "simulation",
+      "knowledgeScope": "faction"
+    },
+    {
+      "id": "motorcycle_gangs",
+      "name": "Motorcycle gangs",
+      "canonStatus": "simulation",
+      "knowledgeScope": "faction"
+    },
+    {
+      "id": "independent_criminal_crews",
+      "name": "Independent criminal crews",
+      "canonStatus": "simulation",
+      "knowledgeScope": "faction"
+    },
+    {
+      "id": "drug_trafficking_organisations",
+      "name": "Drug trafficking organisations",
+      "canonStatus": "simulation",
+      "knowledgeScope": "faction"
+    },
+    {
+      "id": "maritime_smuggling_networks",
+      "name": "Maritime smuggling networks",
+      "canonStatus": "simulation",
+      "knowledgeScope": "faction"
+    },
+    {
+      "id": "organised_theft_rings",
+      "name": "Organised theft rings",
+      "canonStatus": "simulation",
+      "knowledgeScope": "faction"
+    },
+    {
+      "id": "illegal_gambling_operations",
+      "name": "Illegal gambling operations",
+      "canonStatus": "simulation",
+      "knowledgeScope": "faction"
+    },
+    {
+      "id": "extortion_networks",
+      "name": "Extortion networks",
+      "canonStatus": "simulation",
+      "knowledgeScope": "faction"
+    },
+    {
+      "id": "financial_criminals",
+      "name": "Financial criminals",
+      "canonStatus": "simulation",
+      "knowledgeScope": "faction"
+    },
+    {
+      "id": "corrupt_public_officials",
+      "name": "Corrupt public officials",
+      "canonStatus": "simulation",
+      "knowledgeScope": "faction"
+    }
+  ],
+  "regionalContext": [
+    {
+      "region": "Ambrosia",
+      "description": "Local motorcycle gang influence; no invented name or membership.",
+      "canonStatus": "official_material",
+      "knowledgeScope": "local"
+    }
+  ]
+}

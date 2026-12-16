@@ -1,0 +1,205 @@
+[
+  {
+    "name": "Albany",
+    "id": "albany",
+    "description": "American luxury",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Annis",
+    "id": "annis",
+    "description": "Japanese performance",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Benefactor",
+    "id": "benefactor",
+    "description": "German luxury",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Bravado",
+    "id": "bravado",
+    "description": "American muscle",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Coil",
+    "id": "coil",
+    "description": "Electric vehicles",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Declasse",
+    "id": "declasse",
+    "description": "Mainstream American vehicles",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Dewbauchee",
+    "id": "dewbauchee",
+    "description": "British sports cars",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Dinka",
+    "id": "dinka",
+    "description": "Affordable Japanese vehicles",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Dundreary",
+    "id": "dundreary",
+    "description": "American luxury",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Emperor",
+    "id": "emperor",
+    "description": "Japanese luxury",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Enus",
+    "id": "enus",
+    "description": "Exclusive luxury",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Gallivanter",
+    "id": "gallivanter",
+    "description": "Luxury SUVs",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Grotti",
+    "id": "grotti",
+    "description": "Italian sports cars",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Imponte",
+    "id": "imponte",
+    "description": "American performance",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Karin",
+    "id": "karin",
+    "description": "Practical Japanese vehicles",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Lampadati",
+    "id": "lampadati",
+    "description": "Italian luxury",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Maibatsu",
+    "id": "maibatsu",
+    "description": "Japanese vehicles",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Mammoth",
+    "id": "mammoth",
+    "description": "Large utility vehicles",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Obey",
+    "id": "obey",
+    "description": "German premium vehicles",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Ocelot",
+    "id": "ocelot",
+    "description": "British performance",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Pegassi",
+    "id": "pegassi",
+    "description": "Exotic supercars",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Pfister",
+    "id": "pfister",
+    "description": "German sports cars",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Progen",
+    "id": "progen",
+    "description": "High-performance supercars",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Truffade",
+    "id": "truffade",
+    "description": "Ultra-exclusive hypercars",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Übermacht",
+    "id": "ubermacht",
+    "description": "German luxury and performance",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Vapid",
+    "id": "vapid",
+    "description": "American consumer vehicles",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Vulcar",
+    "id": "vulcar",
+    "description": "European practical vehicles",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Western",
+    "id": "western",
+    "description": "American motorcycles",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  },
+  {
+    "name": "Willard",
+    "id": "willard",
+    "description": "American comfort",
+    "canonStatus": "established_hd_lore",
+    "knowledgeScope": "public"
+  }
+]
