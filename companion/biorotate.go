@@ -70,6 +70,7 @@ func bioTextFor(n NPC, context string) string {
 	if n.Bio.DateOfBirth != "" {
 		add("Born", n.Bio.DateOfBirth, "birthday", "old", "age", "born")
 	}
+	b.WriteString(jobSection(n)) // (2.1.64) always in, never rotated out
 	if q := strings.TrimSpace(quirkSection(n)); q != "" {
 		rest = append(rest, bioBlock{"", q, nil}) // has its own heading
 	}

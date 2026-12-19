@@ -8,11 +8,11 @@ func TestMakesADay(t *testing.T) {
 		want int
 	}{
 		{Employee{Terms: "sworn", Pay: 100}, 0},
-		{Employee{Pay: 50}, 150},                           // twice the pay, at least 150
-		{Employee{Pay: 200}, 400},                          // twice the pay
+		{Employee{Pay: 50}, 60},                            // 1.2 times the pay
+		{Employee{Pay: 200}, 240},                          // 1.2 times the pay
 		{Employee{Terms: "partner"}, 400},                  // partner default
-		{Employee{Pay: 500, Level: 3}, 1500},               // +25% a level
-		{Employee{Pay: 500, Output: 9999, Level: 5}, 2000}, // a hand-set figure is ignored
+		{Employee{Pay: 500, Level: 3}, 900},                // +25% a level
+		{Employee{Pay: 500, Output: 9999, Level: 5}, 1200}, // a hand-set figure is ignored
 	}
 	for _, c := range cases {
 		if got := c.e.makesADay(); got != c.want {

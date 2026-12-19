@@ -73,7 +73,7 @@ func (e Employee) makesADay() int {
 		return 0
 	}
 	// (2.1.63) never set by hand: worked out from the terms and the pay (an old hand-set figure is ignored)
-	base := int(math.Max(150, float64(e.Pay*2)))
+	base := int(math.Round(float64(e.Pay) * 1.2)) // (2.1.64) 1.2 times their pay (was twice, at least $150)
 	if e.Terms == "partner" {
 		base = 400
 	}

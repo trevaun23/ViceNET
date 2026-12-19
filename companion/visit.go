@@ -30,7 +30,9 @@ type Visit struct {
 	State                              string // setting_off, driving, walking, arrived, failed
 	Started                            time.Time
 	texted, called, outOfCar           bool
-	leaveTries                         int // (2.1.61) times told to get out of the car at the end
+	leaveTries                         int       // (2.1.61) times told to get out of the car at the end
+	stuckD                             float64   // (2.1.64) walking up: the closest they'd got, and when
+	stuckT, sideUntil                  time.Time // ... and a sidestep around what they're walking into
 	lastCmd                            time.Time
 	walkBest                           float64   // (2.1.28) closest they've got on foot
 	walkProg                           time.Time // when they last got closer
@@ -759,6 +761,25 @@ func runVisit(v *Visit) {
 			}
 		default:
 			v.State = "walking"
+			// (2.1.64) close, on foot, no closer for 8 s (walking into a pole, a wall): a step to the side, then on.
+			// Stuck 12 s within 35 m: their first line is said from there, never nothing
+			if d < 60 {
+				if v.stuckT.IsZero() || d < v.stuckD-1.5 {
+					v.stuckD, v.stuckT = d, time.Now()
+				} else if time.Since(v.stuckT) > 8*time.Second && time.Now().After(v.sideUntil) {
+					a := math.Atan2(ty-p.Y, tx-p.X) + math.Pi/2*float64(1-2*rand.Intn(2))
+					sendCmd("ACT", "goto", v.Ent, noID, fmt.Sprintf("%.1f,%.1f,%.1f", p.X+5*math.Cos(a), p.Y+5*math.Sin(a), p.Z))
+					v.sideUntil, v.lastCmd = time.Now().Add(3*time.Second), time.Now()
+					if !v.greeted && d <= 35 && time.Since(v.stuckT) > 12*time.Second {
+						v.greeted = true
+						arrivalLine(v)
+					}
+					docWrite("visit", fmt.Sprintf("%s: stuck %.0f m off; a step to the side", v.Name, d))
+				}
+				if time.Now().Before(v.sideUntil) {
+					continue
+				}
+			}
 			if time.Since(v.lastCmd) > 2*time.Second {
 				v.lastCmd = time.Now()
 				pace := ""
@@ -1079,8 +1100,34 @@ func isBriefVisit(key string) bool {
 
 // briefStay: after they arrive, they stay while the talk goes on (at least 45 s); once nobody has said anything
 // to or with them for 35 s (or after 5 minutes at most), they say a quick goodbye and leave in their car.
+// (2.1.64) who you last said something to, and when (a short visit doesn't end before you've talked to them)
+var (
+	spokeToMu sync.Mutex
+	spokeToAt = map[string]time.Time{} // NPC key -> when you last spoke to them
+	briefAt   = map[string]time.Time{} // NPC key -> when their short visit arrived
+)
+
+func notePlayerSpokeTo(id string) {
+	if k := npcKeyFor(id); k != "" {
+		spokeToMu.Lock()
+		spokeToAt[k] = time.Now()
+		spokeToMu.Unlock()
+	}
+}
+
+// talkedSinceArrival: you've said something to them since their short visit arrived.
+func talkedSinceArrival(key string) bool {
+	spokeToMu.Lock()
+	defer spokeToMu.Unlock()
+	a, ok := briefAt[key]
+	return ok && spokeToAt[key].After(a)
+}
+
 func briefStay(v *Visit) {
 	arrived := time.Now()
+	spokeToMu.Lock()
+	briefAt[v.Key] = arrived
+	spokeToMu.Unlock()
 	for {
 		time.Sleep(3 * time.Second)
 		n := npcSnapshot(v.Key)
@@ -1103,7 +1150,13 @@ func briefStay(v *Visit) {
 		now := briefLeave[v.Key]
 		delete(briefLeave, v.Key)
 		briefMu.Unlock()
-		if now || (time.Since(arrived) > 45*time.Second && quiet) || time.Since(arrived) > 5*time.Minute {
+		if now && !talkedSinceArrival(v.Key) {
+			docWrite("visit", v.Name+": wanted to head off before you'd said a word to them: stays")
+		}
+		// (2.1.64) they don't head off before you've talked to them (Vy Wu said her goodbye as her first real line
+		// and left): until you do, they stay around up to 3 minutes; after, when it's gone quiet for 35 s
+		talked := talkedSinceArrival(v.Key)
+		if (now && talked) || (talked && time.Since(arrived) > 45*time.Second && quiet) || (!talked && time.Since(arrived) > 3*time.Minute) || time.Since(arrived) > 6*time.Minute {
 			if now {
 				time.Sleep(4 * time.Second) // their goodbye line (with the EndVisit action) is said first
 			}

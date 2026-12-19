@@ -734,6 +734,8 @@ func handleGameLine(line []byte) {
 		if json.Unmarshal(line, &v) == nil {
 			onCompanionLost(v.ID)
 		}
+	case "phone_pad": // a controller button on the phone's display
+		onPhonePad(line)
 	case "key":
 		var k struct {
 			VK    int  `json:"vk"`

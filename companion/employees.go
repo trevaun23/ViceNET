@@ -76,6 +76,7 @@ type StaffRole struct {
 type staffStore struct {
 	Employees  map[string]*Employee  `json:"employees"`
 	Roles      map[string]*StaffRole `json:"roles"`
+	BizDay     string                `json:"biz_day,omitempty"` // (2.1.64) the game day the daily business visit was rolled for (kept across restarts)
 	LastPayDay string                `json:"last_pay_day"`
 	Ledgers    map[string]*Ledger    `json:"ledgers"`  // (2.1.60) place (lower case) -> what its manager keeps
 	WorkLog    []WorkEntry           `json:"work_log"` // (2.1.60) what happened at work (the bad days)
@@ -111,6 +112,18 @@ func loadStaff() {
 			staff = st
 		}
 	}
+	// (2.1.64) preset roles, there from the start (Left/Right on the Role field): never overwrites one you edited
+	for _, r := range presetRoles {
+		if _, ok := staff.Roles[strings.ToLower(r.Name)]; !ok {
+			c := r
+			staff.Roles[strings.ToLower(r.Name)] = &c
+		}
+	}
+}
+
+// presetRoles (2.1.64). A Guard gets a pistol when hired if they have no gun of their own.
+var presetRoles = []StaffRole{
+	{Name: "Guard", Desc: "Keeps the place safe: watches the door, checks who comes and goes, steps in when there's trouble and protects the staff, the takings and the boss"},
 }
 
 func saveStaffLocked() {
@@ -560,6 +573,10 @@ func hireDone(btn int, f *formDef) {
 		employmentMeta(n.Key)
 		emitEvent("employee_hired", map[string]any{"role": role, "pay": pay, "work": wn}, n.ID, "player", EmitOpts{Text: n.Name + " was hired by " + playerName() + " as " + role + " at " + wn, Importance: 3})
 		names = append(names, n.Name)
+		if strings.EqualFold(role, "Guard") { // (2.1.64) a guard without a gun of their own gets a pistol
+			sendCmd("ACT", "arm_if_unarmed", n.ID, noID, "")
+			addMemory(n.Key, "As your boss's guard, you carry a gun on the job ("+playerName()+" made sure you have one).")
+		}
 		if outfit != "none" {
 			go applyEmployeeOutfit(n.Key)
 		}
@@ -1218,9 +1235,17 @@ func employeeDied(e Employee, how string) {
 
 // employeeNote: an employee's job, for their own prompt.
 func employeeNote(id string) []string {
-	e, ok := employeeOf(id)
+	return employeeNoteKey(npcKeyFor(id))
+}
+
+// employeeNoteKey: the same by NPC key, with no NPC-store lock (it goes into every bio).
+func employeeNoteKey(key string) []string {
+	if key == "" {
+		return nil
+	}
+	e, ok := employeeByKey(key)
 	if !ok {
-		if old, had := employeeRecord(id); had && old.Status == "fired" {
+		if old, had := employeeRecordByKey(key); had && old.Status == "fired" {
 			return []string{fmt.Sprintf("You USED to work for %s as their %s at %s, until they let you go%s. That job is over. What you do now: %s.",
 				playerName(), old.Role, old.WorkName, map[bool]string{true: " (" + old.EndedAt + ")", false: ""}[old.EndedAt != ""], firstNonEmpty(old.PrevJob, "you're between jobs"))}
 		}
@@ -1732,4 +1757,35 @@ func employeeByKey(key string) (Employee, bool) {
 		return Employee{}, false
 	}
 	return *e, true
+}
+
+func employeeRecordByKey(key string) (Employee, bool) {
+	loadStaff()
+	staffMu.Lock()
+	defer staffMu.Unlock()
+	e, ok := staff.Employees[key]
+	if !ok {
+		return Employee{}, false
+	}
+	return *e, true
+}
+
+// jobSection (2.1.64): their job for the player, as its own section of the bio, so it's in EVERY prompt that
+// carries the bio (talking, texting, reactions, visits, the Game Master, memories): they kept forgetting.
+func jobSection(n NPC) string {
+	lines := employeeNoteKey(n.Key)
+	if len(lines) == 0 {
+		return ""
+	}
+	h := "### Your job (this is true now: you already work for " + playerName() + "; never act as if you're still waiting to be hired)\n"
+	if _, ok := employeeByKey(n.Key); !ok {
+		h = "### Your old job\n"
+	}
+	out := h + strings.TrimPrefix(strings.Join(lines, "\n"), "[JOB] ") + "\n"
+	if e, ok := employeeByKey(n.Key); ok {
+		if b := bizNoteStaff(n.Key, e.WorkName); b != "" { // (2.1.64) what's going on at work right now
+			out += b + "\n"
+		}
+	}
+	return out
 }

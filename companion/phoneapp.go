@@ -86,6 +86,10 @@ func onAppEvent(line []byte) {
 		go openPhoneFrom(true) // (2.1.59) no phone animation over the game's own phone
 		return
 	}
+	if v.E == "phone_gone" { // put away with ViceNet on its display
+		go phoneGone()
+		return
+	}
 	if strings.HasPrefix(v.E, "s=") {
 		kv := strings.SplitN(v.E[2:], "=", 2)
 		if len(kv) == 2 {
@@ -132,6 +136,7 @@ func appStatus() map[string]any {
 // e in-person note, t typing, i the text bar, @ / @! mention list.
 
 func pvClean(s string) string {
+	s = phoneAscii.Replace(emojiText(s)) // emoji and punctuation the phone's font does not have
 	return strings.Map(func(c rune) rune {
 		switch c {
 		case 0x1D, 0x1E, 0x1F, '\t', '\n', '\r':
@@ -241,6 +246,9 @@ func phoneViewLocked(now time.Time) string {
 			items = append(items, pvItem("n", fmt.Sprintf("(%d newer below)", phoneScroll), "dim"))
 		}
 		msgs := stamped(thread(phoneKey))
+		if phoneFromTile {
+			msgs = phoneParts(msgs)
+		}
 		end := len(msgs) - phoneScroll
 		if end < 0 {
 			end = 0
@@ -313,5 +321,5 @@ func phoneViewLocked(now time.Time) string {
 	// measured places (on foot, at a wheel, Jason or Lucia) in the script
 	c := C()
 	items = append(items, pvItem("g", c.PhoneGlassFoot, c.PhoneGlassCar, c.PhoneGlassFP))
-	return strings.Join(append([]string{pvItem(title, sub, hint, st, gameClock(), asciiOnly(hRole), b01(hMgr))}, items...), "\x1D") // (2.0.65) + the time; (2.1.61) + role, manager
+	return strings.Join(append([]string{pvItem(title, sub, hint, st, gameClock(), asciiOnly(hRole), b01(hMgr), b01(phoneFromTile))}, items...), "\x1D") // (2.0.65) + the time; (2.1.61) + role, manager
 }

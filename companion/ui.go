@@ -112,6 +112,7 @@ func openPhoneFrom(fromGamePhone bool) {
 		sendCmd("PHONEANIM", "1", fmt.Sprint(bestPhoneScenario()))
 	}
 	menuOpen = true
+	phoneFromTile = fromGamePhone
 	stack = []page{pgPhone}
 	phoneRows = rows
 	if cursor[pgPhone] >= len(rows) {
@@ -452,6 +453,7 @@ func closeMenu() {
 		sendCmd("PHONEANIM", "0")
 	}
 	menuOpen = false
+	phoneFromTile = false
 	stack = nil
 	typed = nil
 	uiMu.Unlock()

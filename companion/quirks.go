@@ -214,5 +214,5 @@ func quirkSection(n NPC) string {
 
 // bioText: their profile, with their quirk.
 func bioText(n NPC) string {
-	return bioTextBase(n) + quirkSection(n)
+	return bioTextBase(n) + jobSection(n) + quirkSection(n)
 }

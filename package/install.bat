@@ -1,6 +1,6 @@
 @echo off
 rem =================================================================================================
-rem  ViceNet 2.1.63 - installer for any VIctory-based build (larp, Ignition, ...) with VISE
+rem  ViceNet 2.1.64 - installer for any VIctory-based build (larp, Ignition, ...) with VISE
 rem
 rem  ViceNet goes into the "plugins" folder next to VISE (vise_core.dll; VISE loads every plugins\*.asi).
 rem  (2.1) Wherever your build keeps VISE: a "bin" folder (larp, Ignition: bin\plugins), the build folder itself
@@ -34,7 +34,7 @@ goto args
 :args_done
 
 echo.
-echo  ViceNet 2.1.63 installer (any VIctory-based build with VISE: larp, Ignition, Vodka, ...)
+echo  ViceNet 2.1.64 installer (any VIctory-based build with VISE: larp, Ignition, Vodka, ...)
 echo  ==============================
 echo.
 
@@ -140,6 +140,8 @@ if exist "%T%\ViceNet.asi" (
 )
 copy /y "%SRC%\bin\plugins\ViceNet.asi" "%T%\ViceNet.asi" >nul 2>&1 || goto copy_failed
 xcopy /e /i /q /y "%SRC%\bin\plugins\ViceNet" "%T%\ViceNet" >nul 2>&1 || goto copy_failed
+rem the module that draws ViceNet on the game phone's display (without it ViceNet keeps its panel over the phone)
+if exist "%SRC%\bin\scripts\lib\vicenet_phone_screen.luau" xcopy /i /q /y "%SRC%\bin\scripts\lib\vicenet_phone_screen.luau" "%VD%\scripts\lib" >nul 2>&1
 fc /b "%SRC%\bin\plugins\ViceNet.asi" "%T%\ViceNet.asi" >nul 2>&1 || goto copy_failed
 fc /b "%SRC%\bin\plugins\ViceNet\ViceNet.exe" "%T%\ViceNet\ViceNet.exe" >nul 2>&1 || goto copy_failed
 echo.

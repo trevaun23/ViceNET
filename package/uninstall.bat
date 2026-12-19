@@ -1,6 +1,6 @@
 @echo off
 rem =================================================================================================
-rem  ViceNet 2.1.63 - uninstaller
+rem  ViceNet 2.1.64 - uninstaller
 rem
 rem  Takes ViceNet out of a VIctory-based build with VISE (larp, Ignition, Vodka, ...):
 rem    plugins\ViceNet.asi                      the in-game part
@@ -112,6 +112,7 @@ taskkill /im whisper-server.exe /f >nul 2>&1
 if exist "%T%\ViceNet.asi" del /f /q "%T%\ViceNet.asi" || goto remove_failed
 if exist "%SD%\vicenet_ui.luau" del /f /q "%SD%\vicenet_ui.luau" >nul 2>&1
 if exist "%SD%\vicenet_apps.luau" del /f /q "%SD%\vicenet_apps.luau" >nul 2>&1
+if exist "%SD%\lib\vicenet_phone_screen.luau" del /f /q "%SD%\lib\vicenet_phone_screen.luau" >nul 2>&1
 if exist "%SD%\.data\vicenet_ui.json" del /f /q "%SD%\.data\vicenet_ui.json" >nul 2>&1
 if exist "%SD%\.data\vicenet_apps.json" del /f /q "%SD%\.data\vicenet_apps.json" >nul 2>&1
 if not exist "%T%\ViceNet\" goto done

@@ -1,5 +1,58 @@
 # ViceNet changelog
 
+## 2.1.64
+
+**Employees.**
+
+- **They remember they work for you, in every prompt.** Their job is now its own section of the bio, never rotated out: role, terms, hours, workplace, manager, coworkers, and what they did before. It's headed as true now, so they never act as if they're waiting to be hired (Vy Wu's "you hire me, or you just like the view?").
+  - The same goes into the profile used for writing their memories.
+  - Anything going on at their workplace right now is in it too.
+- **What they bring in starts at 1.2 times their pay** (was twice, at least $150). Partners stay at $400. +25% per training level, and it varies day to day.
+- **Preset role "Guard":** "Keeps the place safe: watches the door, checks who comes and goes, steps in when there's trouble and protects the staff, the takings and the boss". It's on the Role field's list from the start.
+  - A Guard hired without a gun of their own gets the game's police-officer loadout. It's the only loadout known to work on this build, the same one the companion menu's Give Gun uses.
+  - Someone who already has a gun keeps theirs.
+
+**IntelEngine: someone turns up at your business.** Reworked.
+
+- **One a day, at one place.** The chance is now for ALL your places together. Never two in a game day, even at different places, and never a second while one is going on. The day's roll is saved, so restarting ViceNet doesn't roll again. "Start a story" won't start one while another is going on, and says so.
+- **8 to 11 minutes to get there,** a random length each time. Inside that window, getting within 200 m brings them in at a random stage that fits who they are:
+  - just pulled up
+  - standing around waiting
+  - already arguing with one of your people (the two of them trade lines)
+  - in a fist fight with your people
+  - in a shootout (a racket or a rival crew)
+
+  Your people fight back.
+- **It plays out and ends.** It ends when:
+  - they're all down;
+  - it's talked out: at least 3 minutes, then a minute with nothing said between you and them. They go back to their car and drive off.
+  - you've been gone (over 300 m) for a minute;
+  - 10 minutes have passed.
+
+  A notice says how it ended. The pin goes, and your people there remember it.
+- **If you don't make it,** the pin goes and a notice says how it ended without you. The ending is written by the AI to fit who came and who works there. It also says what it cost, out of the manager's holdings and capped by what kind of visit it was:
+  - a racket: up to 35% of what the manager holds
+  - a rival crew: up to 25%
+  - the police: up to 15%
+  - unhappy customers: up to 10%
+  - inspectors and insurance: up to 8%
+  - anything else: nothing
+- **Your people there know** it's happening while it happens (it's in their bio), and remember it after.
+- **Cars.**
+  - The police come in a patrol car: the game's police build on a road car, the same one police officers drive.
+  - Everyone else gets a car that fits them, picked at random from that kind each time: a luxury car or SUV for business people, a lowrider or muscle car for a crew, a truck or van for a delivery. Before, it was always the same car.
+  - It's parked at the kerb on the side nearer the place, facing along the road, not in the middle of the road.
+
+**Phone (PR #55, by shyncf-source, merged in).** ViceNet opened from its icon on the game phone is drawn on the phone's own display (the new `scripts\lib\vicenet_phone_screen.luau`, installed and removed by install.bat / uninstall.bat). Without that module, ViceNet keeps its panel over the phone.
+
+**Visits.**
+
+- **A short visit doesn't end before you've talked to them.** Vy Wu's first real line was her goodbye: after her opener she chose "EndVisit" without you having said a word. Now:
+  - EndVisit only becomes possible once you've spoken to them.
+  - If you don't, they stay around up to 3 minutes before going.
+  - Once you have, they go when it's been quiet for 35 seconds, or after 6 minutes at most.
+- **Stuck walking up** (into a pole, a wall): no closer for 8 seconds within 60 m, they step to the side and carry on. Stuck 12 seconds within 35 m, they say their first line from there.
+
 ## 2.1.63
 
 - **The IntelEngine page broke with "Cannot read properties of null (reading 'length')".** When the Director's log is still empty, as it is at the start of a session, the server sent `null` instead of an empty list, and the page fell over on it. Fixed on both sides: the server sends an empty list, and the page copes with either.

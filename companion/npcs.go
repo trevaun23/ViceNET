@@ -429,6 +429,9 @@ func describePersona(n NPC) string {
 	}
 	if n.Bio != nil && n.Bio.Summary != "" {
 		s := fmt.Sprintf("%s, a %s in Vice City. %s Traits: %s.", n.Name, g, n.Bio.Summary, traitsLens(n, 8))
+		if _, ok := employeeByKey(n.Key); ok { // (2.1.64) memories too: they work for the player now
+			s += " Their job now: " + occupationNow(n)
+		}
 		if sx := sexualNote(n); sx != "" {
 			s += " " + sx // (2.0.80)
 		}

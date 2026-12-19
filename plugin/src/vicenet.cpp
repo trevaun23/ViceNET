@@ -28,7 +28,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.1.63"
+#define VN_VERSION "2.1.64"
 
 namespace {
 
@@ -4423,6 +4423,12 @@ void runAction(const char* name, const Entity& p, const Entity& target, const ch
                 slot->ped = p; slot->at = nowMs() + 8000;
             }
         }
+    } else if (sstarts(name, "arm_if_unarmed")) {
+        // (2.1.64) a Guard hired with no gun of their own: the police-officer loadout (as Give Gun); with one, nothing
+        if (ENTITY::DOES_ENTITY_EXIST(p) && !PED::IS_PED_DEAD_OR_DYING(p, TRUE) && !gunOf(p) && nativeOk(N_GIVE_WPN_COLL)) {
+            vh::invoke<void>(N_GIVE_WPN_COLL, p, 0xADBC0C67u, 0x066532DDu);  // lo_police_officer, LoadOut
+            logLine("ViceNet: arm_if_unarmed: they had no gun; given the police-officer loadout");
+        }
     } else if (sstarts(name, "give_gun")) {
         // (2.0.88) the companion menu's Give Gun: arms them with the game's police-officer loadout (lo_police_officer,
         // through _GIVE_WEAPON_COLLECTION_TO_PED, which VISE 0.5 verified for 1.0.2.1; the only loadout name known so
@@ -6717,9 +6723,8 @@ void pairGoOn(uint64_t now) {
     pairPlay(false, 0.f); pairPlay(true, 0.f);
     g.stopAt = now + len; g.checkAt = now + 400;
 }
-// the left stick pushed, when the game has XInput loaded
-bool padMoves() {
-    struct Pad { DWORD n; unsigned short btn; unsigned char lt, rt; short lx, ly, rx, ry; };
+struct Pad { DWORD n; unsigned short btn; unsigned char lt, rt; short lx, ly, rx, ry; };
+bool padRead(Pad& p) {
     using Get = DWORD (*)(DWORD, Pad*);
     static Get get = nullptr; static uint64_t next = 0;
     uint64_t now = nowMs();
@@ -6729,8 +6734,33 @@ bool padMoves() {
         for (const char* d : dlls)
             if (HMODULE m = GetModuleHandleA(d)) if ((get = reinterpret_cast<Get>(GetProcAddress(m, "XInputGetState")))) break;
     }
+    return get && get(0, &p) == 0;
+}
+// the controller while ViceNet is on the phone's display (opened from its icon): up, down, A, B go to
+// ViceNet.exe. What was held when it opened (the A that chose the icon) counts only once it was let go.
+volatile bool g_phTile = false;  // the page ViceNet.exe shows was opened from the icon
+void phonePadTick(uint64_t now) {
+    static bool on = false; static int was = 0; static uint64_t rep = 0;
+    if (!g_phTile || !g_capture || g_pipe == INVALID_HANDLE_VALUE) { on = false; return; }
     Pad p{};
-    if (!get || get(0, &p) != 0) return false;
+    int b = 0;
+    if (padRead(p)) b = ((p.btn & 1) || p.ly > 16000 ? 1 : 0) | ((p.btn & 2) || p.ly < -16000 ? 2 : 0) | (p.btn & 0x1000 ? 4 : 0) | (p.btn & 0x2000 ? 8 : 0);
+    if (!on) { on = true; was = b; rep = ~0ull; return; }
+    int hit = b & ~was;
+    if (hit & 3) rep = now + 420;
+    else if ((b & 3) && (b & 3) == (was & 3) && now >= rep) { hit |= b & 3; rep = now + 110; }
+    was = b;
+    static const char* const names[] = {"up", "down", "ok", "back"};
+    for (int i = 0; i < 4; ++i) if (hit & (1 << i)) {
+        Out& o = g_out; o.reset();
+        o.ch('{'); o.key("t"); o.str("phone_pad"); o.raw(",\"k\":"); o.str(names[i]); o.ch('}');
+        sendLine();
+    }
+}
+// the left stick pushed, when the game has XInput loaded
+bool padMoves() {
+    Pad p{};
+    if (!padRead(p)) return false;
     return p.lx > 12000 || p.lx < -12000 || p.ly > 12000 || p.ly < -12000;
 }
 void pairTick(uint64_t now) {
@@ -7342,6 +7372,10 @@ void appStore(bool phone, const char* s) {
     size_t n = slen(s);
     if (n + 1 > cap) n = cap - 1;
     memcpy(d, s, n); d[n] = 0;
+    if (phone) {  // the head's last field: opened from the icon on the game's phone
+        const char* e = d; while (*e && *e != 0x1D) ++e;
+        g_phTile = e - d > 2 && e[-1] == '1' && e[-2] == 0x1F;
+    }
     if (phone) { g_app.phLen = uint32_t(n); ++g_app.phSeq; }
     else { g_app.setLen = uint32_t(n); ++g_app.setSeq; }
 }
@@ -7389,6 +7423,11 @@ local okKit, UI = pcall(require, "ui_kit")
 if not okKit or type(UI) ~= "table" then UI = nil end
 local okPh, PhoneApp = pcall(require, "phone_app")
 if not okPh or type(PhoneApp) ~= "table" then PhoneApp = nil end
+local okSc, PhoneScreen = pcall(require, "vicenet_phone_screen")  -- ViceNet on the phone's own display
+local SCREEN = nil
+if okSc and type(PhoneScreen) == "table" then SCREEN = PhoneScreen.new(function(s) vise.log("ViceNet phone: " .. s) end)
+else vise.log("ViceNet phone: no scripts\\lib\\vicenet_phone_screen.luau: the panel as before") end
+local onScreen, tileSeen, goneFor = false, false, 0
 local INST = tostring(math.random(1, 999999999))
 local NOW = 0  -- ms, from the ticks' dt
 local evs, evn = {}, 0
@@ -7517,7 +7556,7 @@ local function parseView(text)
   if text == nil or text == "" then return nil end
   local items = string.split(text, "\29")
   local head = string.split(items[1], "\31")
-  local v = { title = head[1] or "", sub = head[2] or "", hint = head[3] or "", status = head[4] or "", clock = head[5] or "", role = head[6] or "", mgr = head[7] == "1", items = {}, thread = false }
+  local v = { title = head[1] or "", sub = head[2] or "", hint = head[3] or "", status = head[4] or "", clock = head[5] or "", role = head[6] or "", mgr = head[7] == "1", tile = head[8] == "1", items = {}, thread = false }
   for i = 2, #items do
     local f = string.split(items[i], "\31")
     local it = { k = f[1] or "", a = f[2] or "", b = f[3] or "", c = f[4] or "", role = f[5] or "", mgr = f[6] == "1" }
@@ -7796,7 +7835,7 @@ end
 hudWhy = "the drawing callback never ran"
 if vise.ui ~= nil and vise.ui.on_hud ~= nil then
   vise.ui.on_hud(function()
-    if view == nil or not phoneOpenNow then return end
+    if view == nil or not phoneOpenNow or onScreen then return end
     if not upNow then hudWhy = "the handset isn't held up (phone state)"; return end
     -- (2.0.65) drawn by ViceNet itself on the game phone's screen: no "VISE OS" bar, no second footer
     local okR, r = pcall(glassRect)
@@ -8021,6 +8060,20 @@ end
 local okG, GameUI = pcall(require, "game_ui")
 if not okG or type(GameUI) ~= "table" or type(GameUI.phone) ~= "table" then GameUI = nil end
 local tileId, tileTry, tileSaid = nil, 0, false
+-- The press that opens or closes ViceNet is not for the phone below it: the phone's buttons stay off until the page had
+-- time to come (ViceNet.exe sends it), and until Enter, Backspace, Esc, A and B are let go.
+local heldKeys, quietUntil = false, -100000
+local function menuKeyDown()
+  for _, k in ipairs({ 0x0D, 0x08, 0x1B }) do
+    local ok, d = pcall(vise.input.is_key_down, k)
+    if ok and d == true then return true end
+  end
+  for _, b in ipairs({ "A", "B" }) do
+    local ok, d = pcall(vise.input.pad_is_down, b)
+    if ok and d == true then return true end
+  end
+  return false
+end
 local function tileIcon()
   if type(vise.gameui) ~= "table" or vise.gameui.picture_rgba == nil then return nil end
   local W = 64  -- a callback's budget is 20,000 loop steps
@@ -8054,6 +8107,7 @@ local function tileTick()
   tileTry = NOW + 5000
   if tileKey == nil then tileKey = tileIcon() end
   local opts = { id = "vicenet", label = "ViceNet", on_open = function()
+      heldKeys, quietUntil = true, NOW + 1200
       event("phone_open")
     end }
   if tileKey ~= nil then opts.icon = tileKey else opts.icon_key = "0x59F80CD85776D231" end
@@ -8117,6 +8171,25 @@ vise.on_tick(function(dt)
   end
   phoneOpenNow = gamePhoneOpen()
   pcall(glassTick)  -- (2.1.52) the game read here, on the script tick
+  -- opened from its icon: on the phone's own display, and closed when the phone is put away
+  if view ~= nil and view.tile then
+    local was = onScreen
+    onScreen = false
+    if phoneOpenNow and SCREEN ~= nil then
+      local okS, r = pcall(SCREEN.tick, tonumber(dt) or 0, view)
+      onScreen = okS and r == true
+      if not okS then vise.log("ViceNet phone: " .. tostring(r)); pcall(SCREEN.close); SCREEN = nil end
+    elseif was then pcall(SCREEN.close) end
+    if onScreen then phoneDrewAt = NOW end
+    if phoneOpenNow then tileSeen = true; goneFor = 0
+    elseif tileSeen then
+      goneFor += (tonumber(dt) or 0)
+      if goneFor > 0.6 then tileSeen = false; goneFor = 0; event("phone_gone") end
+    end
+  else
+    tileSeen, goneFor = false, 0
+    if onScreen then onScreen = false; pcall(SCREEN.close) end
+  end
   if not phoneOpenNow then phoneFailed = false
   elseif view ~= nil and not phoneFailed and NOW - viewAt > 1500 and NOW - phoneDrewAt > 1500 then
     phoneFailed = true
@@ -8127,7 +8200,11 @@ vise.on_tick(function(dt)
   end
   -- (2.1.59) while ViceNet's app shows on the phone, the phone's own controls are off (as Hot CofVIe does for its
   -- pages): otherwise Enter / Backspace / the arrows also worked the phone's home screen under the app
-  if phoneOpenNow and view ~= nil and not phoneFailed and vise.native ~= nil and vise.native.call ~= nil then
+  local inPhone = phoneOpenNow and view ~= nil and not phoneFailed
+  if inPhone then heldKeys, quietUntil = true, math.max(quietUntil, NOW + 600)
+  elseif not phoneOpenNow then heldKeys, quietUntil = false, -100000
+  elseif heldKeys and NOW >= quietUntil and not menuKeyDown() then heldKeys = false end
+  if (inPhone or heldKeys) and vise.native ~= nil and vise.native.call ~= nil then
     for _, c in ipairs(PHONE_CTLS) do
       pcall(vise.native.call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, c, true)
       pcall(vise.native.call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 2, c, true)
@@ -9259,6 +9336,7 @@ void frameTick() {
             __atomic_store_n(&g_keyTail, t, __ATOMIC_RELEASE);
         } else {
             forwardKeys();
+            phonePadTick(now);
             ready = worldReady(now);
             if (g_facePend.until) {
                 if (pairMouth(g_facePend.p) || now > g_facePend.until || !g_facePend.p.valid() || !ENTITY::DOES_ENTITY_EXIST(g_facePend.p)) g_facePend.until = 0;
