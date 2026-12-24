@@ -1,5 +1,11 @@
 # ViceNet changelog
 
+## 2.2.34
+
+- Nobody becomes your companion unasked. BecomeCompanion, FollowPlayer and FollowPlayerInCar are only offered to (and only carried out for) someone you, or one of your companions, asked to come along in the last 2 minutes ("come with me", "you coming?", "get in", "follow me", "I need you to have my back"...). Marquise, yelling at you from his car in a traffic jam, had picked BecomeCompanion and joined you.
+- A visitor only joins you on arriving when you asked them over (you texted them to come, a plan or meeting you made, the dashboard, back from an errand you sent them on). Someone who came on their own, or because another person sent them, arrives and talks, and you can ask them along.
+- Decorators `asked_along` and `with_player_or_asked` for action rules.
+
 ## 2.2.33
 
 - The ViceNet app on the game phone's own display is back. Opening it froze the phone screen script (VISE: "Luau execution budget exceeded" in vicenet_phone_screen.luau) and ViceNet fell back to its panel over the phone: a preview with an accented letter ("Loja of Conveniência") was cut longer than asked, so the loop that shortens a chat's name and preview to fit never ended. The cut now never runs past its length, and both loops shorten by one letter every round.
