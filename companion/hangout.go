@@ -81,6 +81,10 @@ type hangoutPlan struct {
 	Status       string // proposed | planning | active | cancelled | failed
 	QuestID      string
 	Why          string
+	Phone        bool   // (2.2.41) planned by text (or from the dashboard): they aren't together
+	When         string // the time they named, if any
+	Template     string // (2.2.41) a hangout template's id
+	PreAgreed    bool   // the player said yes before it was written
 }
 
 var (
@@ -97,7 +101,7 @@ var (
 	// the ask already says go
 	hangoutGoRe = regexp.MustCompile(`(?i)\b(and )?(let'?s go|let'?s do it|we'?re going|go now|right now)\b`)
 	// agreeing to a plan
-	hangoutYesRe = regexp.MustCompile(`(?i)\b(sounds (good|great|fun|like a plan)|let'?s do (it|that)|i'?m in|count me in|let'?s go|deal|sure,? (let'?s|why not)|ok(ay)?,? let'?s|perfect|i'?m down|why not)\b`)
+	hangoutYesRe = regexp.MustCompile(`(?i)\b(sounds (good|great|fun|like a plan)|let'?s do (it|that|this)|i'?m in|count me in|let'?s go|deal|sure,? (let'?s|why not)|ok(ay)?,? let'?s|perfect|i'?m down|why not|(let'?s )?make it (a|an) (hangout|outing|plan|thing)|it'?s a (plan|date)|go for it|works for me|let'?s make it happen)\b`)
 	hangoutNoRe  = regexp.MustCompile(`(?i)\b(not (today|now|tonight)|maybe (later|another time)|i'?ll pass|rain check|can'?t (today|tonight)|let'?s not|never ?mind|forget (it|that))\b`)
 )
 
@@ -173,6 +177,21 @@ func hangoutTierFor(objectives int, places int, celebrate bool) string {
 
 const hangoutObjTypes = "CollectParticipants, MeetGroup, GoToLocation, VisitLocation, SpendTimeTogether, PurchaseRefreshments, IntroduceNPCs, MeetNPC, SpeakToNPC, RemainInArea, TransportNPC, DropOffParticipants"
 
+// hangoutExtra (2.2.41): planned apart (by text or from the dashboard), and a template's shape.
+func hangoutExtra(g NPC, p *hangoutPlan) string {
+	var b strings.Builder
+	if p.Phone {
+		fmt.Fprintf(&b, "- %s and %s are NOT together now (it was planned by text). The FIRST step brings them together: either MeetGroup at the meeting place with %s's own id (%s) in participantIds (plus anyone coming), or CollectParticipants where %s is (their id in participantIds) when %s is picking them up. Every later step that needs them lists them too.\n", g.Name, playerName(), g.Name, g.VNID, g.Name, playerName())
+		if p.When != "" {
+			fmt.Fprintf(&b, "- They said when: %q. Put that time in the first step's description (\"Meet them there around that time\").\n", p.When)
+		}
+	}
+	if t, ok := hangoutTemplateByID(p.Template); ok {
+		fmt.Fprintf(&b, "- SHAPE (a template, %q): exactly these steps, in this order: %s. What it's about: %s\n", t.Name, strings.Join(t.Steps, ", "), t.Seed)
+	}
+	return b.String()
+}
+
 // hangoutPrompt: the giver's circle, places and the hangout rules (on top of the job prompt's people and places).
 func hangoutPrompt(g NPC, p *hangoutPlan) string {
 	var b strings.Builder
@@ -222,10 +241,10 @@ Recent hangouts (pick something different): %s.
 - reward is 0: hangouts never pay. No robberies, shootouts, ambushes, paid jobs or crimes.
 - "hangout": {"tier": "short | outing | extended | celebration", "activity": "the main activity", "participants": ["vn-..."], "surprises": [{"id":"s1","kind":"friend_joins | refreshments | weather_change | continue_elsewhere | introduce | scenic_detour | celebrate","when":"after:<objective id> | during:<objective id> | rain","line":"what the giver says to suggest it","objective":{one step, same format, or null},"replaces":"an objective id or ''"}]} : 0 to 2 optional developments that would make it feel natural; each must still fit within 5 steps in all.
 - Give every objective an "id" (o1, o2 ...).
-Answer only the JSON, with "hangout" added.`,
+%sAnswer only the JSON, with "hangout" added.`,
 		g.Name, playerName(), g.Name, p.Text, firstNonEmpty(p.Activity, "their choice"), firstNonEmpty(p.Prefs, "none"), firstNonEmpty(strings.Join(p.Participants, ", "), "none"),
 		tod, wx, g.Name, firstNonEmpty(ndText, "fine"), playerName(), rv.Level, rv.Affinity, rv.Trust, rv.Romantic,
-		firstNonEmpty(strings.Join(recent, "; "), "none"), hangoutObjTypes)
+		firstNonEmpty(strings.Join(recent, "; "), "none"), hangoutObjTypes, hangoutExtra(g, p))
 	return b.String()
 }
 
@@ -263,6 +282,8 @@ func buildHangoutQuest(planID string, startNow bool) (string, error) {
 		p.Status, p.Why = "failed", err.Error()
 		hgMu.Unlock()
 		docWrite("quests", fmt.Sprintf("hangout %s (%s): couldn't be planned: %v", pc.ID, pc.Name, err))
+		publish("quest", pc.Name, "Hangout couldn't be planned: "+err.Error(), nil)
+		noticeInfo("", "Hangout", pc.Name+": the outing couldn't be put together ("+truncate(err.Error(), 90)+"). Ask again, or plan it from the dashboard.")
 		return "", err
 	}
 	g, ok := personaByKey(pc.Organizer)
@@ -310,6 +331,15 @@ func parseHangoutQuest(out string, g NPC, p *hangoutPlan) (*Quest, error) {
 	}
 	if len(q.Objectives) > 5 {
 		return nil, fmt.Errorf("%d steps: a hangout has 1 to 5", len(q.Objectives))
+	}
+	if t, ok := hangoutTemplateByID(p.Template); ok {
+		var got []string
+		for _, o := range q.Objectives {
+			got = append(got, o.Type)
+		}
+		if strings.Join(got, ",") != strings.Join(t.Steps, ",") {
+			return nil, fmt.Errorf("the steps must be exactly %s, in that order (got %s)", strings.Join(t.Steps, ", "), strings.Join(got, ", "))
+		}
 	}
 	for i, o := range q.Objectives {
 		if !hangoutAllowed[o.Type] {
@@ -1025,7 +1055,7 @@ func hangoutNote(n NPC) []string {
 	q, ok := activeHangoutOf(n.Key)
 	if !ok {
 		if p := latestPlan(n.Key); p != nil {
-			return []string{fmt.Sprintf("[HANGOUT PLAN] You suggested to %s: %q. It isn't agreed yet: if they say yes, it's on (CreateHangoutQuest); if they want changes, adjust it (ModifyHangout).", playerName(), truncate(p.Text, 200))}
+			return []string{fmt.Sprintf("[HANGOUT PLAN] You suggested to %s: %q. It isn't agreed yet: if they say yes, it's on (CreateHangoutQuest); if they want changes, adjust it (ModifyHangout in person; by text, a new PlanHangout).", playerName(), truncate(p.Text, 200))}
 		}
 		return nil
 	}
@@ -1155,7 +1185,20 @@ func friendInvite(g NPC) {
 		idea = "a casual group thing: a few of their friends getting drinks or food"
 	}
 	p := newHangoutPlan(g, "(you're inviting "+playerName()+" by text: "+idea+")", "", "", nil)
-	p.Why = "npc:invite"
+	hgMu.Lock()
+	p.Why, p.Phone = "npc:invite", true
+	if t, ok := randomHangoutTemplate(); ok && rand.Intn(2) == 0 { // half the time a ready shape, for variety
+		p.Template = t.ID
+	}
+	hgMu.Unlock()
+	friendInviteWith(g, p)
+}
+
+// friendInviteWith (2.2.41): their invitation from a plan (theirs, or set up on the dashboard), offered by text.
+func friendInviteWith(g NPC, p *hangoutPlan) {
+	hgMu.Lock()
+	p.Status = "planning" // being written: not a proposal to answer in person
+	hgMu.Unlock()
 	waitPlayerFirst(10 * time.Second)
 	msgs := []Msg{{Role: "user", Content: hangoutPrompt(g, p) + "\nThis one is an INVITATION they text " + playerName() + ": \"offer_text\" is their text, casual and short (\"a few of us are getting drinks tonight, you coming?\")."}}
 	for try := 0; try < 2; try++ {
@@ -1190,7 +1233,11 @@ func friendInvite(g NPC) {
 	}
 	hgMu.Lock()
 	p.Status = "failed"
+	if p.Why == "" || strings.HasPrefix(p.Why, "npc:") || p.Why == "dashboard" {
+		p.Why = "the invitation couldn't be written"
+	}
 	hgMu.Unlock()
+	publish("quest", g.Name, "Hangout invitation couldn't be written", nil)
 }
 
 func runHangouts() {
@@ -1210,11 +1257,21 @@ func runHangouts() {
 // hangoutHeard (2.2.41): the player's words to someone who suggested an outing: yes to the latest plan starts it
 // (the quest is written in the background); yes / no to an idea on an outing in progress.
 func hangoutHeard(targetID, said string) {
-	key := relKey(targetID)
-	if key == "" || key == "player" {
+	if key := relKey(targetID); key != "" && key != "player" {
+		hangoutHeardKey(key, said)
+	}
+}
+
+// hangoutHeardKey: in person or by text. "You pick, I'll say yes" agrees in advance to the plan they come up with
+// next (not to one already on the table: they were asked for something better); a plain yes agrees to the plan.
+func hangoutHeardKey(key, said string) {
+	hangoutAnswer(key, said)
+	if hangoutPreYesRe.MatchString(said) {
+		hgMu.Lock()
+		hgPreYes[key] = time.Now()
+		hgMu.Unlock()
 		return
 	}
-	hangoutAnswer(key, said)
 	p := latestPlan(key)
 	if p == nil || time.Since(p.Created) < 300*time.Millisecond {
 		return
@@ -1227,6 +1284,77 @@ func hangoutHeard(targetID, said string) {
 	case hangoutYesRe.MatchString(said):
 		go buildHangoutQuest(p.ID, true)
 	}
+}
+
+var (
+	// agreeing before the plan exists ("come up with something, I'll say yes")
+	hangoutPreYesRe = regexp.MustCompile(`(?i)\b(i'?ll (say yes|go with (it|whatever)|be down)|whatever you (pick|want|choose|decide|come up with)|you (pick|choose|decide)( it)?|up to you|your call|surprise me|(just )?come up with (something|a plan|anything)|i'?m down for (anything|whatever)|anything'?s fine)\b`)
+	hgPreYes        = map[string]time.Time{} // organiser key -> when the player agreed in advance (10 minutes)
+)
+
+// hangoutSaysNo: a no, or putting it off ("nah", "not today", "maybe later").
+func hangoutSaysNo(said string) bool {
+	return hangoutNoRe.MatchString(said) || hangoutNoStartRe.MatchString(said) || strings.TrimSpace(said) == ""
+}
+
+var hangoutNoStartRe = regexp.MustCompile(`(?i)^\s*(no|nah|nope|naw)\b`)
+
+func hangoutPreAgreed(key string) bool {
+	hgMu.Lock()
+	defer hgMu.Unlock()
+	return time.Since(hgPreYes[key]) < 10*time.Minute
+}
+
+// hangoutAskedByText: the player's texts to them in the last 20 minutes asked to hang out or plan something.
+func hangoutAskedByText(key string) bool {
+	th := thread(key)
+	for i := len(th) - 1; i >= 0 && i >= len(th)-8; i-- {
+		m := th[i]
+		if time.Since(m.Time) > 20*time.Minute {
+			break
+		}
+		if m.From == "player" && (hangoutAskRe.MatchString(m.Text) || hangoutPreYesRe.MatchString(m.Text) || hangoutPlanRe.MatchString(m.Text)) {
+			return true
+		}
+	}
+	return false
+}
+
+var hangoutPlanRe = regexp.MustCompile(`(?i)\b(make|come up with|think of|plan) (a |us a )?(plan|something)|plan (a|an|us a) (hangout|outing|day|night)\b`)
+
+// phonePlanHangout (2.2.41): their texted plan. Started when the player already agreed in advance (or the text
+// he's answering says go), else it waits for his yes.
+func phonePlanHangout(n NPC, prm map[string]string) string {
+	var people []string
+	for _, w := range strings.Split(prm["participants"], ",") {
+		if w = strings.TrimSpace(w); w == "" {
+			continue
+		}
+		if f, err := knownFriend(n, w); err == nil && f != nil {
+			people = append(people, firstNonEmpty(f.VNID, f.Key))
+		}
+	}
+	prefs := strings.TrimSpace(strings.Join(nonEmpty(prm["place"], prm["preferences"]), "; "))
+	p := newHangoutPlan(n, firstNonEmpty(prm["_reply"], prm["activity"]), prm["activity"], prefs, people)
+	hgMu.Lock()
+	p.Phone, p.When = true, strings.TrimSpace(prm["time"])
+	hgMu.Unlock()
+	pl := prm["_player"]
+	if hangoutPreAgreed(n.Key) || hangoutYesRe.MatchString(pl) || (hangoutAskRe.MatchString(pl) && hangoutGoRe.MatchString(pl)) {
+		go buildHangoutQuest(p.ID, true)
+		return "Hangout: planning " + firstNonEmpty(prm["activity"], "the outing")
+	}
+	return "Hangout idea (waiting on your yes)"
+}
+
+func nonEmpty(xs ...string) []string {
+	var out []string
+	for _, x := range xs {
+		if x = strings.TrimSpace(x); x != "" {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 // ---------------------------------------------------------------- the dialogue actions
@@ -1270,7 +1398,7 @@ func hangoutActions() []*ActionDef {
 				said := firstNonEmpty(prm["_line"], prm["activity"])
 				p := newHangoutPlan(n, said, prm["activity"], prm["preferences"], people)
 				// the ask already said go: started now (written in the background)
-				if pl, at := lastPlayerLineTo(n.ID); time.Since(at) < 2*time.Minute && hangoutAskRe.MatchString(pl) && hangoutGoRe.MatchString(pl) {
+				if pl, at := lastPlayerLineTo(n.ID); hangoutPreAgreed(n.Key) || (time.Since(at) < 2*time.Minute && hangoutAskRe.MatchString(pl) && hangoutGoRe.MatchString(pl)) {
 					go buildHangoutQuest(p.ID, true)
 					return n.Name + " is planning the outing"
 				}
@@ -1285,7 +1413,7 @@ func hangoutActions() []*ActionDef {
 				if p == nil {
 					return ""
 				}
-				if pl, at := lastPlayerLineTo(n.ID); time.Since(at) > 3*time.Minute || !hangoutYesRe.MatchString(pl) {
+				if pl, at := lastPlayerLineTo(n.ID); !hangoutPreAgreed(n.Key) && (time.Since(at) > 3*time.Minute || hangoutSaysNo(pl)) {
 					prm["_failed"] = playerName() + " hasn't agreed to it yet"
 					return ""
 				}

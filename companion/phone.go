@@ -250,6 +250,7 @@ func playerTexts(idOrVN, text, source string, noReply bool) error {
 	appendMsg(n.Key, PhoneMsg{From: "player", Text: text, Time: time.Now(), GameTime: gameClock(), Read: true, Source: source})
 	notePlayerSaid(n.Key, text)       // (2.0.16)
 	go questTexted(n.Key, text, true) // (2.2.6)
+	go hangoutHeardKey(n.Key, text)   // (2.2.41) yes to a plan they texted, or "you pick, I'll say yes"
 	addMemory(n.Key, fmt.Sprintf("%s texted you: %q", playerName(), text))
 	emitEvent("phone_message", map[string]any{"from": "player", "to": n.VNID, "text": text}, "player", n.Key, EmitOpts{Text: playerName() + " texted " + n.Name + ": " + text})
 	publish("phone", playerName(), "→ "+n.Name+": "+text, nil)
@@ -322,6 +323,15 @@ var phoneActions = []phoneAction{
 		}, ""},
 	{"ShareLocation", "", "The player asked where you are or to send them your location (\"send me your location\", \"drop me a pin\", \"where you at?\"): send it. It shows on their map with directions to you, following you if you move.",
 		func(n NPC, r Relation) bool { return relationLevel(r) != "enemy" }, ""},
+	// (2.2.41) hangouts by text: a concrete plan, then it's on when the player agrees
+	{"PlanHangout", `{"activity": "what you'd do (food, drinks, the beach, a drive...)", "place": "where: a real place, or empty", "time": "when: \"now\" or a game time like \"5:30 PM\"", "participants": "friends of yours to bring, by name, or empty", "preferences": "anything else that shapes it"}`,
+		"The player wants to hang out / do something fun together, or asked you to plan something: propose a CONCRETE outing in your text (where, what, when, maybe a friend of yours). Use this instead of MeetPlayer for anything social or fun. It becomes a Hangout when they agree (or right away if they already said they'd say yes).",
+		func(n NPC, r Relation) bool {
+			_, busy := activeHangoutOf(n.Key)
+			return hangoutOK(n) && !busy
+		}, ""},
+	{"CreateHangoutQuest", "", "The player just agreed by text to the outing you proposed: it's on.",
+		func(n NPC, r Relation) bool { return latestPlan(n.Key) != nil }, ""},
 	{"GroupMeet", `{"members": ["the ViceNet IDs (vn-...) of everyone in this group who said they're coming, you included"], "time": "when: \"now\" or a game time like \"9 PM\", \"Saturday at 9 PM\", \"in an hour\"", "where": "\"player\" to come to where the player is, or a place: a business, landmark, street or district", "bring": "optional: someone YOU (the one setting this up) bring along: a person the player knows, by name (not one of their companions, and not someone busy with something), or someone new as asked (e.g. \"one of my girlfriends\", \"an older guy I know\"); they come along and stay with you (they follow you, not the player)"}`,
 		"Set up the group's meet-up for everyone who's in: ONLY once it's settled in the chat who is coming (each of them said yes), when, and where. One call for the whole group, not one each.",
 		func(n NPC, r Relation) bool {
@@ -573,6 +583,9 @@ func npcAnswersText(key string) {
 		}
 		meet = strings.TrimSpace(meet + "\n" + "You're coming over to " + playerName() + "." + note)
 	}
+	if hn := hangoutNote(n); len(hn) > 0 { // (2.2.41) a plan waiting on a yes, or the outing under way
+		meet = strings.TrimSpace(meet + "\n" + strings.Join(hn, " "))
+	}
 	prompt := renderPrompt("phone_text", map[string]any{
 		"setting": renderPrompt("setting", nil), "name": n.Name, "player": playerName(), "bio": bioText(n),
 		"relationship": playerRelationWords(key), "relations": relationText(key), "memories": mems,
@@ -588,6 +601,13 @@ func npcAnswersText(key string) {
 	}
 	text, action, params := splitAction(stripThinking(out))
 	text = strings.Trim(strings.TrimSpace(text), `"`)
+	// (2.2.41) asked to hang out / plan something, and they answered with a meet-up: it's a hangout plan
+	if a := strings.ToLower(action); (a == "meetplayer" || a == "visitplayer" || a == "pickupplayer") && hangoutAskedByText(key) {
+		if _, busy := activeHangoutOf(key); !busy && hangoutOK(n) {
+			publish("action", n.Name, action+" -> PlanHangout (you asked to hang out)", nil)
+			action = "PlanHangout"
+		}
+	}
 	// (2.0.16) sometimes a text gets no answer
 	if t := strings.ToUpper(strings.Trim(text, " .!*()[]")); t == "NO REPLY" || t == "NO_REPLY" || t == "" {
 		publish("phone", n.Name, n.Name+" left it there (no reply)", nil)
@@ -773,6 +793,19 @@ func runPhoneAction(n NPC, action string, params map[string]string) string {
 		}
 	}
 	switch strings.ToLower(action) {
+	case "planhangout": // (2.2.41)
+		return phonePlanHangout(n, params)
+	case "createhangoutquest":
+		p := latestPlan(n.Key)
+		if p == nil {
+			return ""
+		}
+		if hangoutSaysNo(params["_player"]) && !hangoutPreAgreed(n.Key) { // (2.2.42) they judged it a yes; only a no stops it
+			params["_failed"] = playerName() + " hasn't agreed to it yet"
+			return ""
+		}
+		go buildHangoutQuest(p.ID, true)
+		return "Hangout: planning " + firstNonEmpty(p.Activity, "the outing")
 	case "meetplayer":
 		m, err := scheduleMeeting(n, params["place"])
 		if err != nil {

@@ -28,7 +28,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.2.41"
+#define VN_VERSION "2.2.42"
 
 namespace {
 
@@ -4946,10 +4946,11 @@ struct Loco {
     Entity p, t; Vector3 at, lastPos; uint8_t type = L_NONE, prio = 0; char owner[16] = {};
     uint32_t id = 0; float sp = 1.f, stop = 1.f; uint64_t issued = 0, started = 0, progAt = 0, until = 0; int stage = 0, reassigns = 0;
     // (2.2.40) independent walks only
-    bool indep = false, useSpot = false, backing = false; float arrive = 0.f; Vector3 spot{}, tAt{}; int slot = 0;
+    bool indep = false, useSpot = false, backing = false, spotRoute = false; float arrive = 0.f; Vector3 spot{}, tAt{}; int slot = 0;
     uint64_t stillSince = 0; char restart[24] = {};
 };
 Loco g_loco[24];
+constexpr float kLocoSpotNear = 8.f;  // (2.2.42) the standing spot is aimed at only within this of the person
 uint32_t g_locoSeq = 0;
 // (2.2.40) the last arrival of each independent walk to a person: the same order again while they're still there
 // starts nothing
@@ -5015,8 +5016,17 @@ void locoIssue(Loco& l, const Vector3* alt) {
     l.issued = GetTickCount64(); ++l.reassigns;
     if (PED::IS_PED_IN_ANY_VEHICLE(l.p, FALSE, FALSE, FALSE)) return;
     if (alt) { if (nativeOk(N_NAV_TO_COORD)) vh::invoke<void>(N_NAV_TO_COORD, l.p, *alt, l.sp); }
-    else if (l.type == L_ENTITY && l.useSpot && nativeOk(N_NAV_TO_COORD)) vh::invoke<void>(N_NAV_TO_COORD, l.p, l.spot, l.sp);  // (2.2.40)
+    // (2.2.40) the standing spot beside the person; (2.2.42) only for the last few metres. Aimed at that spot from far
+    // off, a spot the game couldn't route to left them standing where they were ("no progress for 20 s", over and
+    // over: 2.2.40-2.2.41 logs, about 1 walk in 5 arrived against more than half before). Further off the game walks
+    // them to the person itself, as before 2.2.40.
+    else if (l.type == L_ENTITY && l.useSpot && nativeOk(N_NAV_TO_COORD) &&
+             hdist(ENTITY::GET_ENTITY_COORDS(l.p, FALSE), ENTITY::GET_ENTITY_COORDS(l.t, FALSE)) < kLocoSpotNear) {
+        vh::invoke<void>(N_NAV_TO_COORD, l.p, l.spot, l.sp);
+        l.spotRoute = true;
+    }
     else if (l.type == L_ENTITY) {
+        l.spotRoute = false;
         if (nativeOk(N_NAV_TO_ENTITY)) vh::invoke<void>(N_NAV_TO_ENTITY, l.p, l.t, l.sp, 0);
         else if (nativeOk(N_GO_TO_ENTITY)) TASK::TASK_GO_TO_ENTITY(l.p, l.t, -1, l.stop, l.sp);
     } else {
@@ -5153,6 +5163,8 @@ void locoTickIndep(Loco& l, uint64_t now, const Vector3& cur, const Vector3& goa
         }
         // the person moved on (3 m): a new standing spot near where they are now, at most every 2.5 s
         if (hdist(goal, l.tAt) > 3.f && now - l.issued > 2500) { l.at = goal; locoAim(l, "they moved on"); locoIssue(l, nullptr); return; }
+        // (2.2.42) close now: the last few metres to their standing spot (once)
+        if (l.useSpot && !l.spotRoute && h < kLocoSpotNear && now - l.issued > 1000) { locoIssue(l, nullptr); return; }
     } else {
         if (sameFloor && h < l.arrive) { locoArrive(l, "", h); return; }
         if (still && sameFloor && h < 2.0f) { locoArrive(l, "close enough (stopped)", h); return; }
@@ -5183,6 +5195,7 @@ void locoTickIndep(Loco& l, uint64_t now, const Vector3& cur, const Vector3& goa
     }
     if (stall > 6000 && l.stage < 2 && now - l.issued > 8000) {
         l.stage = 2; scpy(l.restart, "no progress", sizeof(l.restart));
+        if (l.type == L_ENTITY && l.spotRoute) { l.useSpot = false; scpy(l.restart, "to the person", sizeof(l.restart)); }  // (2.2.42) the spot didn't work: the person
         locoIssue(l, nullptr);
         locoEvent(l, "recovery", "the route asked for again", h);
         return;
@@ -5659,7 +5672,7 @@ void runAction(const char* name, const Entity& p, const Entity& target, const ch
         // (2.0.75) the game's route planner (around obstacles) when there is one; the plain go-to otherwise
         // (2.0.84) the route planner doesn't stop short of a person: they walked right into them. Close by (6 m)
         // the plain go-to with its 2 m stop; further, the route planner, and apprTick stops them at 2 m
-        float sp = sstarts(arg, "run") ? 2.0f : 1.0f;
+        float sp = sstarts(arg, "run") ? 2.0f : sstarts(arg, "brisk") ? 1.5f : 1.0f;  // (2.2.42) brisk: a visitor still far off
         // (2.2.26) the game's route planner the whole way (round furniture, cars, walls, through doors); apprTick
         // stops them short of the person. The plain go-to used within 6 m steers straight at the person and walked
         // them into whatever was in between. And the same order again while they're already on their way (ViceNet
@@ -6958,7 +6971,8 @@ int pedOutfitItems(const Entity& p, uint64_t* out, int max, uint64_t* clothes = 
     return n;
 }
 struct ClothJob { char req[24]; Entity p; uint64_t add[48]; int nAdd; uint32_t rm[128]; int nRm; int stage; uint32_t coll; uint64_t holder[4]; int frames, n; bool active;
-                 bool base, first; uint32_t bad[16]; int nBad, nBase; uint64_t seq; int waited; uint32_t collId; };  // (2.1.88) base: start from the look they were made with; bad: items the outfit wouldn't take
+                 bool base, first; uint32_t bad[16]; int nBad, nBase; uint64_t seq; int waited; uint32_t collId;
+                 bool holdDone; char hold[12]; };  // (2.2.42) the model outfit hold, checked once before the change  // (2.1.88) base: start from the look they were made with; bad: items the outfit wouldn't take
 ClothJob g_cloth[3];
 uint64_t g_clothSeq = 0;
 // (2.2.41) Outfit collections and tasks are owned until the game is done with them. A job whose ped went away, or
@@ -7004,12 +7018,87 @@ bool clothOrphanBlocks() {  // a task still running for a job that ended recentl
     for (auto& o : g_clothOwned) if (ocValid(o.coll) && o.pinned && now - o.since < kClothOrphanBlockMs) return true;
     return false;
 }
+void appendHex(char* d, size_t cap, uint64_t v, int digits) {
+    char t[17]; const char* hx = "0123456789ABCDEF";
+    if (digits > 16) digits = 16;
+    for (int i = digits - 1; i >= 0; --i) { t[i] = hx[v & 0xF]; v >>= 4; }
+    t[digits] = 0;
+    appendS(d, cap, t);
+}
+// (2.2.42) The model outfit hold. A person the game made wears one of their model's own outfits
+// (PED::_GET_EQUIPPED_OUTFIT_FOR_PED). The first rebuild of their look replaces it, the game then frees that outfit's
+// clothes, and the items of theirs that only it kept loaded stay listed but stop being drawn (the hair, face or clothes
+// ViceNet saw lost seconds after a change). Held from before the first change with VISE::_REQUEST_MODEL_OUTFIT
+// (while the request is held, that outfit's clothes stay loaded), nothing is lost. Facts from Hot CofVIe's research
+// (2026-12-14, tested in the game there); no code copied. Never the player. Let go when they're gone.
+// The request is a 16-byte handle, two cells like an entity (held in an Entity here).
+constexpr uint64_t N_EQUIPPED_OUTFIT = 0xC876053467457493ull;  // PED::_GET_EQUIPPED_OUTFIT_FOR_PED (ped) -> u32
+constexpr uint64_t N_OUTFIT_REQ_LOADED = 0xFCB8DFE9665755DBull;  // MISC::_HAS_OUTFIT_REQUEST_LOADED (request) -> bool
+constexpr uint64_t N_OUTFIT_REQ_RELEASE = 0x73D9CF64D8561193ull; // MISC::_RELEASE_OUTFIT_REQUEST (request)
+struct OutfitHold { Entity p, req; uint64_t model = 0, at = 0, used = 0; uint32_t outfit = 0; bool loaded = false, said = false; };
+OutfitHold g_ohold[24];
+Entity g_ohNone[64]; int g_ohNoneN;  // checked: none to hold (no outfit of their model's, or refused)
+uint64_t g_nReqModelOutfit; bool g_ohLooked, g_ohOffSaid; uint64_t g_ohTickAt;
+void ohRelease(OutfitHold& h, const char* why) {
+    if (h.req.valid() && nativeOk(N_OUTFIT_REQ_RELEASE)) vh::invoke<void>(N_OUTFIT_REQ_RELEASE, h.req);
+    char b[160]; scpy(b, "outfit hold: let go (", sizeof(b)); appendS(b, sizeof(b), why); appendS(b, sizeof(b), ")");
+    logLine(b);
+    h = OutfitHold{};
+}
+// "held" | "already" | "none" | "off" | "refused" | "player"
+const char* ohHold(const Entity& p) {
+    if (!p.valid() || p == PLAYER::PLAYER_PED_ID()) return "player";
+    uint64_t now = GetTickCount64();
+    for (auto& h : g_ohold) if (h.p == p) { h.used = now; return "already"; }
+    for (int i = 0; i < g_ohNoneN; ++i) if (g_ohNone[i] == p) return "none";
+    if (!g_ohLooked) { g_ohLooked = true; g_nReqModelOutfit = resolveName("VISE::_REQUEST_MODEL_OUTFIT"); }
+    if (!g_nReqModelOutfit || !nativeOk(N_EQUIPPED_OUTFIT) || !nativeOk(N_OUTFIT_REQ_RELEASE)) {
+        if (!g_ohOffSaid) { g_ohOffSaid = true; logLine("outfit hold: off (VISE::_REQUEST_MODEL_OUTFIT isn't offered by this VISE)"); }
+        return "off";
+    }
+    auto none = [&](const char* why) { if (g_ohNoneN < 64) g_ohNone[g_ohNoneN++] = p; else g_ohNone[now % 64] = p; (void)why; return why; };
+    uint32_t outfit = vh::invoke<uint32_t>(N_EQUIPPED_OUTFIT, p);
+    if (!outfit) return none("none");
+    uint64_t model = modelKey(p);
+    Entity req = vh::invoke<Entity>(g_nReqModelOutfit, model, outfit);
+    if (!req.valid()) return none("refused");
+    OutfitHold* slot = nullptr;
+    for (auto& h : g_ohold) if (!h.p.valid()) { slot = &h; break; }
+    if (!slot) { slot = &g_ohold[0]; for (auto& h : g_ohold) if (h.used < slot->used) slot = &h; ohRelease(*slot, "the least used of 24 held"); }
+    *slot = OutfitHold{p, req, model, now, now, outfit, false, false};
+    char b[160]; scpy(b, "outfit hold: model ", sizeof(b)); appendHex(b, sizeof(b), model, 16);
+    appendS(b, sizeof(b), " outfit "); appendHex(b, sizeof(b), outfit, 8); appendS(b, sizeof(b), " held before their first change");
+    logLine(b);
+    return "held";
+}
+// about once a second: the people gone let go; loaded or not said once
+void ohTick() {
+    uint64_t now = GetTickCount64();
+    if (now - g_ohTickAt < 1000) return;
+    g_ohTickAt = now;
+    for (auto& h : g_ohold) {
+        if (!h.p.valid()) continue;
+        if (!ENTITY::DOES_ENTITY_EXIST(h.p)) { ohRelease(h, "they're gone"); continue; }
+        if (!h.said) {
+            h.loaded = nativeOk(N_OUTFIT_REQ_LOADED) && vh::invoke<bool>(N_OUTFIT_REQ_LOADED, h.req);
+            if (h.loaded || now - h.at > 15000) {
+                h.said = true;
+                char b[120]; scpy(b, "outfit hold: outfit ", sizeof(b)); appendHex(b, sizeof(b), h.outfit, 8);
+                appendS(b, sizeof(b), h.loaded ? " loaded" : " not loaded after 15 s (still held)");
+                logLine(b);
+            }
+        }
+    }
+    for (int i = 0; i < g_ohNoneN; ++i) if (!ENTITY::DOES_ENTITY_EXIST(g_ohNone[i])) { g_ohNone[i] = g_ohNone[--g_ohNoneN]; --i; }
+}
+void ohReleaseAll(const char* why) { for (auto& h : g_ohold) if (h.p.valid()) ohRelease(h, why); g_ohNoneN = 0; }
 void clothReply(ClothJob& j, bool ok, const char* why) {
     if (ok && ocValid(j.coll)) { clothOwn(j.coll, nullptr, false, kClothSettleMs); j.coll = 0xFFFF; }  // (2.2.41) held while the look settles
     ocRel(j.coll); j.coll = 0xFFFF;  // (callers set it to 0xFFFF first when a task may still be using it)
     Out& o = g_out; o.reset();
     o.ch('{'); o.key("t"); o.str("clothset"); o.key("req"); o.str(j.req); o.key("id"); o.id(j.p); o.kb("ok", ok); o.ki("n", j.n);
     o.ki("nbase", j.nBase);
+    if (j.hold[0]) { o.key("hold"); o.str(j.hold); }  // (2.2.42) the model outfit hold
     o.ki("coll", int64_t(j.collId)); o.ki("orphans", clothOwnedCount(true)); o.ki("held", clothOwnedCount(false)); o.ki("waited_frames", j.waited);
     o.key("bad"); o.ch('[');
     for (int i = 0; i < j.nBad; ++i) { if (i) o.ch(','); o.ch('"'); o.hex(j.bad[i], 8); o.ch('"'); }
@@ -7038,6 +7127,7 @@ int clothTaskState(ClothJob& j) {
 }
 void clothStep() {
     clothOwnedTick();
+    ohTick();  // (2.2.42)
     // (2.2.41) one native outfit change at a time: only the oldest job runs; the others wait their turn (and none
     // starts while a task of an ended job is still running)
     ClothJob* cur = nullptr;
@@ -7054,6 +7144,7 @@ void clothStep() {
         if (j.stage == 0 && clothOrphanBlocks()) { ++j.waited; if (j.waited < 1800) continue; }
         if (j.stage == 0) {
             if (!vhsGameBase() || getGameVersion() != kVhsBuild) { clothReply(j, false, "only game build 1.0.2.1 is known"); continue; }
+            if (!j.holdDone) { j.holdDone = true; scpy(j.hold, ohHold(j.p), sizeof(j.hold)); }  // (2.2.42) before their first change
             if (!nativeOk(N_OC_FETCH) || !nativeOk(N_OC_ADD) || !nativeOk(N_OC_INS)) { clothReply(j, false, "the game's outfit natives aren't there"); continue; }
             uint32_t token = vhsTokenFor(kOutfitTask);
             if (!token) { if (++j.frames > 240) clothReply(j, false, "no script program on VISE's tick to dress them from"); continue; }

@@ -237,3 +237,182 @@ func TestHangoutStepsOnlyInHangouts(t *testing.T) {
 		t.Fatal("tier to ledger kind")
 	}
 }
+
+// ---- by text and from the dashboard
+
+func planStatus(id string) string {
+	hgMu.Lock()
+	defer hgMu.Unlock()
+	if p := hgPlans[id]; p != nil {
+		return p.Status
+	}
+	return ""
+}
+
+func TestHangoutByTextRealLog(t *testing.T) {
+	_, org := questTestWorld(t)
+	hgMu.Lock()
+	delete(hgPreYes, org.Key)
+	hgMu.Unlock()
+	// the 2.2.41 log: "make a plan for a hangout", she answered with MeetPlayer
+	appendMsg(org.Key, PhoneMsg{From: "player", Text: "i want you to make a plan for a hangout for us.", Time: time.Now()})
+	if !hangoutAskedByText(org.Key) {
+		t.Fatal("asking for a hangout plan by text must count as asking")
+	}
+	ok := false
+	for _, a := range eligiblePhoneActions(org) {
+		ok = ok || a.Name == "PlanHangout"
+	}
+	if !ok {
+		t.Fatal("PlanHangout must be a phone action for a contact")
+	}
+	// her first, vague idea: waits for a yes
+	r := phonePlanHangout(org, map[string]string{"_reply": "Come by the site, we'll figure something out.", "_player": "i want you to make a plan for a hangout for us."})
+	p1 := latestPlan(org.Key)
+	if p1 == nil || !strings.Contains(r, "waiting") || !p1.Phone {
+		t.Fatalf("a texted idea waits on the player's yes: %q %+v", r, p1)
+	}
+	// "just come up with something in the meantime. Ill say yes to it." agrees to the NEXT plan, not this one
+	hangoutHeardKey(org.Key, "just come up with something in the meantime. Ill say yes to it.")
+	if !hangoutPreAgreed(org.Key) || planStatus(p1.ID) != "proposed" {
+		t.Fatal("agreeing in advance is remembered, and doesn't start the vague plan", planStatus(p1.ID))
+	}
+	r = phonePlanHangout(org, map[string]string{"_reply": "How 'bout we meet at Lou's after I clock out? 5:30?", "place": "Lou's", "time": "5:30 PM", "activity": "food", "_player": "just come up with something in the meantime. Ill say yes to it."})
+	if !strings.Contains(r, "planning") {
+		t.Fatalf("agreed in advance: her plan starts being written at once, got %q", r)
+	}
+	if planStatus(p1.ID) != "cancelled" {
+		t.Fatal("the vague idea is replaced", planStatus(p1.ID))
+	}
+	var p2 *hangoutPlan
+	for i := 0; i < 50; i++ {
+		hgMu.Lock()
+		for _, p := range hgPlans {
+			if p.Organizer == org.Key && p.When == "5:30 PM" {
+				p2 = p
+			}
+		}
+		st := ""
+		if p2 != nil {
+			st = p2.Status
+		}
+		hgMu.Unlock()
+		if st != "" && st != "proposed" {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if p2 == nil || planStatus(p2.ID) == "proposed" {
+		t.Fatal("the plan is being built")
+	}
+	if !strings.Contains(hangoutExtra(org, p2), "NOT together") {
+		t.Fatal("a texted plan tells IntelEngine they meet up first")
+	}
+}
+
+func TestHangoutYesByText(t *testing.T) {
+	_, org := questTestWorld(t)
+	hgMu.Lock()
+	delete(hgPreYes, org.Key)
+	hgMu.Unlock()
+	phonePlanHangout(org, map[string]string{"_reply": "Beach at noon?", "_player": "wanna hang out"})
+	p := latestPlan(org.Key)
+	time.Sleep(400 * time.Millisecond)
+	hangoutHeardKey(org.Key, "ill let you know")
+	if planStatus(p.ID) != "proposed" {
+		t.Fatal("not an answer: still proposed")
+	}
+	hangoutHeardKey(org.Key, "sounds good")
+	for i := 0; i < 50 && planStatus(p.ID) == "proposed"; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if planStatus(p.ID) == "proposed" {
+		t.Fatal("yes by text starts it")
+	}
+}
+
+func TestHangoutTemplatesAndDashboard(t *testing.T) {
+	_, org := questTestWorld(t)
+	if err := checkHangoutTemplates(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := planHangoutFromDashboard(org.VNID, "nope", "", "", "start", nil); err == nil {
+		t.Fatal("an unknown template is refused")
+	}
+	if _, err := planHangoutFromDashboard("vn-99999", "", "", "", "start", nil); err == nil {
+		t.Fatal("an unknown person is refused")
+	}
+	p, err := planHangoutFromDashboard(org.VNID, "beach_day", "", "", "start", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Template != "beach_day" || p.Activity != "beach" {
+		t.Fatalf("the template shapes the plan: %+v", p)
+	}
+	if !strings.Contains(hangoutExtra(org, p), "exactly these steps") {
+		t.Fatal("the template's steps go to IntelEngine")
+	}
+}
+
+func TestHangoutAgreementWords(t *testing.T) {
+	for _, y := range []string{"lets make it a hangout", "sounds good", "let's do it", "go for it"} {
+		if !hangoutYesRe.MatchString(y) {
+			t.Errorf("%q is a yes", y)
+		}
+	}
+	for _, n := range []string{"nah", "not today", "maybe later", ""} {
+		if !hangoutSaysNo(n) {
+			t.Errorf("%q is a no", n)
+		}
+	}
+	if hangoutSaysNo("lets make it a hangout") {
+		t.Error("a yes isn't a no")
+	}
+}
+
+func TestNoWhisperInCar(t *testing.T) {
+	cfgMu.Lock()
+	old := cfg
+	c := *cfg
+	c.CompanionStealth = true
+	cfg = &c
+	cfgMu.Unlock()
+	t.Cleanup(func() { cfgMu.Lock(); cfg = old; cfgMu.Unlock() })
+	p := Ped{ID: strings.Repeat("9", 32), Human: true, HP: 200, X: 1, Follower: true, Veh: true}
+	s := snap(p)
+	s.Player.Stealth, s.Player.Veh = true, true
+	setWorld(s)
+	observeNPCs(s)
+	withNPC(p.ID, func(n *NPC) { n.Following = true })
+	if !speakerInVehicle(p.ID) {
+		t.Fatal("in the car")
+	}
+	if stealthWhisper(p.ID) {
+		t.Fatal("no stealth whisper in a car")
+	}
+	if len(stealthNote(npcSnapshot(p.ID))) != 0 {
+		t.Fatal("no 'you whisper' note in a car")
+	}
+	p.Veh = false
+	s2 := snap(p)
+	s2.Player.Stealth = true
+	setWorld(s2)
+	if isCompanionID(p.ID) && !stealthWhisper(p.ID) {
+		t.Fatal("on foot, sneaking: still a whisper")
+	}
+}
+
+// (2.2.42; here, not in bizvisit241_test.go: framework_test.go expects to persist the first person) a visitor you don't have the number of still gets the visit's quest (nothing is texted)
+func TestBizQuestWithoutNumber(t *testing.T) {
+	_, n := questTestWorld(t)
+	_ = removeContact(n.Key)
+	q := newTestQuest(n, 0)
+	q.Source = encounterSource + ":business"
+	if _, err := createQuest(q, q.Source); err != nil {
+		t.Fatal("a visit's quest needs no number:", err)
+	}
+	q2 := newTestQuest(n, 0)
+	if _, err := createQuest(q2, "test"); err == nil {
+		t.Fatal("a texted job still needs their number")
+	}
+}

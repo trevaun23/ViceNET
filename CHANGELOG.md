@@ -1,9 +1,52 @@
 # ViceNet changelog
 
+## 2.2.42
+
+**Hangouts by text.** Asking someone by text to hang out or make a plan didn't start a hangout. Their reply was treated as an ordinary meet-up, which was held for a time ("MeetPlayer held: no time agreed yet").
+- `PlanHangout` and `CreateHangoutQuest` are now phone actions. Asked to hang out or plan something by text, they propose a concrete outing (where, what, when), and a meet-up they answer with is taken as that hangout plan.
+- Your yes by text ("sounds good", "let's do it") starts it.
+- Agreeing in advance ("just come up with something, I'll say yes", "you pick", "surprise me") starts the next plan they text you as soon as they send it. It doesn't start an earlier, vaguer idea.
+- A hangout planned by text starts with meeting up: at the place they named, or picking them up. The time they named goes in that step.
+- If IntelEngine can't put a hangout together, one notice says so. Before, nothing showed.
+
+**Hangouts from the dashboard.** Missions & Hangouts → Hangouts → Plan a hangout:
+- pick who it's with, a template (or none, or random), an activity, friends to bring and anything else;
+- Start it now: it's on straight away. If they aren't with you, the first step meets up with them.
+- They text me an invitation: they send it with Accept / Deny / Deny (Silent).
+- Under it, Plans lists every outing idea with its state (waiting on your yes, being written, active, or why it failed).
+
+**Hangout templates.** Nine ready shapes, each with up to five steps:
+- Coffee catch-up, Grab a bite, Beach day;
+- Night out, Scenic drive, Shopping trip;
+- Meet the crew, Chill session, Celebration.
+
+IntelEngine fills in the real places and people, and the steps must come back exactly as the template has them. Friends' invitations use one about half the time.
+
+**Quests is now "Missions & Hangouts"** on the dashboard.
+
+**Walks to a person arrive again (a 2.2.40 regression).** For everyone but companions, 2.2.40 aimed a walk to a person at a standing spot beside them from the very start. When the game couldn't plan a route to that spot, the person stood where they were: "no progress for 20 s", then again. In the 2.2.40 and 2.2.41 logs about one walk in five arrived, against more than half before. Now the game walks them to the person itself, as before 2.2.40. The standing spot is used only for the last 8 m (26 ft). If the spot doesn't work there, they go straight to the person. Companion movement is unchanged.
+
+**Business visits arrive sooner.**
+- When you're at the place, visitors now pull up 40 to 70 m (130 to 230 ft) away, still out of sight. Before it was 45 to 100 m (150 to 330 ft).
+- They walk briskly while they're more than 25 m (80 ft) away.
+- Together with the walk fix, they should reach you well within a minute. The log of the visit at the furniture outlet showed them never moving at all.
+- A visitor whose number you don't have still gets the visit's quest, because nothing is texted. Before: "no quest for it (can't text you)".
+- The log line no longer says "stage arrived" when they've only just spawned.
+
+**No whispering in the car.** Companions whispered every line while you drove. The party's stealth or caution state (a restricted area, a recent fight) carried into the car. Anyone in a vehicle now talks normally and isn't told to whisper. On foot, stealth whispering is unchanged.
+
+**Hangouts:**
+- "Let's make it a hangout", "go for it", "works for me", "it's a plan" and similar now count as a yes. Whitney's beach plan was refused because "lets make it a hangout" wasn't recognised.
+- When the person you're talking to starts the hangout because you agreed, only a no or "not now" stops it.
+
+**Outfits: the model outfit hold (facts from Hot CofVIe's research, no code copied).** A person the game made wears one of their model's own outfits. The first time ViceNet changes their look, the game frees that outfit's clothes. Any of their items that only it kept loaded stay listed but stop being drawn: hair, face or clothes vanishing seconds after a change. Before their first change ViceNet now holds that outfit with VISE's `_REQUEST_MODEL_OUTFIT`, so those items stay loaded. It's let go when they're gone, with at most 24 held. Never the player. The result of each change says whether the hold was made (`model_outfit_hold`). If this VISE doesn't offer the native, the log says so once and nothing changes.
+
+**Correction to 2.2.41:** Hot-CofVIe's L/J letters are the game's tags for Lucia's and Jason's wardrobes, not shop availability. The rig still comes from the item's name, as 2.2.41 does.
+
 ## 2.2.41
 
 **Outfits: one checked path for every change.** Copying, uniforms, Fix Face, putting their own clothes back on, the dashboard's outfit tools and automatic restores all go through the same transaction. It records what was asked, what the game really put on, what it refused, and any rollback.
-- **Rigs come first.** Every piece is checked against ViceNet's own clothing catalogue, which ships with ViceNet and no longer needs Hot-CofVIe. The catalogue has 5,125 records, each marked male rig, female rig, unisex or unknown. The rig comes from the item's own name in the game's item list (`_MR_` / `_FR_`). Hot-CofVIe's L/J letters are shop availability, not the rig, so they're no longer used for it. A piece seen on both rigs in the game's own original clothing becomes unisex. Unknown pieces aren't treated as fitting, except on someone of the same rig as the person they came from. Words in a name never decide.
+- **Rigs come first.** Every piece is checked against ViceNet's own clothing catalogue, which ships with ViceNet and no longer needs Hot-CofVIe. The catalogue has 5,125 records, each marked male rig, female rig, unisex or unknown. The rig comes from the item's own name in the game's item list (`_MR_` / `_FR_`). Hot-CofVIe's L/J letters are the game's tags for Lucia's and Jason's wardrobes (item database tags), not the rig, so they're no longer used for it. A piece seen on both rigs in the game's own original clothing becomes unisex. Unknown pieces aren't treated as fitting, except on someone of the same rig as the person they came from. Words in a name never decide.
 - **No more wrong-gender fallbacks.** A female employee never gets the male uniform. With no female uniform set, her own clothes stay on and the dashboard says so. Role uniforms are kept per sex, and Fix Role Outfit, Apply to all and Clear only touch that sex.
 - **Copying an outfit:** exact by default. Pieces that don't fit their rig are left off, and the pieces of their own that would have been replaced stay on. "Adapted" swaps in the nearest piece that fits and lists every swap.
 - **Full comparison.** What they wear is compared in full (every slot, the complete item code) before and after, so a partial change isn't counted as done.

@@ -818,7 +818,7 @@ func offScreenKerb(x, y, z float64) (float64, float64, float64, float64, bool) {
 		return 0, 0, 0, 0, false
 	}
 	// (2.2.29) through the spawn placement service
-	sp, ok := vehParkSpot(x, y, z, 45, 100, "business visitor (out of sight)", func(px, py float64) bool {
+	sp, ok := vehParkSpot(x, y, z, 40, 70, "business visitor (out of sight)", func(px, py float64) bool { // (2.2.42) was 45-100 m
 		return math.Hypot(px-s.Player.X, py-s.Player.Y) >= 40 && !onScreen(s, px, py)
 	})
 	return sp.X, sp.Y, sp.Z, sp.H, ok
@@ -1052,7 +1052,11 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 	}
 	storyStart("business", pick.Group, "", tname, pick.Purpose, strings.Join(exp, " · "), false)
 	storyBizLink(ev)
-	docWrite("intel", fmt.Sprintf("business event at %s: %s (%s), %d people, stage %s, with %s", place, pick.Group, pick.Kind, len(ev.IDs), stage, tname))
+	sceneWord := stage // (2.2.42) the scene they start in, not the lifecycle stage ("arrived" read as if they were already there)
+	if stage == "arrived" {
+		sceneWord = "they walk up to you"
+	}
+	docWrite("intel", fmt.Sprintf("business event at %s: %s (%s), %d people, scene: %s, with %s (lifecycle stage: approaching)", place, pick.Group, pick.Kind, len(ev.IDs), sceneWord, tname))
 	life.stage("Visitors Approaching")
 	go bizWalkUp(ev, ptrig)
 	go bizWatchdog(ev)
@@ -1079,7 +1083,13 @@ func bizWalkUp(ev *bizEvent, trig string) {
 		if to != "" && to != "player" {
 			t = to
 		}
-		sendCmd("ACT", "approach", id, t, "")
+		how := ""
+		if w := currentWorld(); w != nil { // (2.2.42) still far off: a brisk walk (a 70 m walk took over a minute)
+			if p, ok := w.ped(id); ok && w.distToPlayer(p) > 25 {
+				how = "brisk"
+			}
+		}
+		sendCmd("ACT", "approach", id, t, how)
 	}
 	for i := 0; i < 600; i++ {
 		time.Sleep(time.Second)

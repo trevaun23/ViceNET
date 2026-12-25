@@ -535,11 +535,12 @@ func clothSetModeX(pedID, mode string, add, rm []string, asyncRepair bool) ([]st
 		Orphans int      `json:"orphans"`
 		Held    int      `json:"held"`
 		Waited  int      `json:"waited_frames"`
+		Hold    string   `json:"hold"` // (2.2.42) the model outfit hold: held | already | none | off | refused | player
 	}
 	if json.Unmarshal(b, &r) != nil {
 		return nil, errors.New("bad answer from the game")
 	}
-	nativeOutfitNote(pedID, map[bool]string{true: "done", false: "refused: " + r.Why}[r.Ok], map[string]any{"collection": r.Coll, "orphaned_tasks": r.Orphans, "collections_held": r.Held, "waited_frames": r.Waited})
+	nativeOutfitNote(pedID, map[bool]string{true: "done", false: "refused: " + r.Why}[r.Ok], map[string]any{"collection": r.Coll, "orphaned_tasks": r.Orphans, "collections_held": r.Held, "waited_frames": r.Waited, "model_outfit_hold": r.Hold})
 	if len(r.Bad) > 0 { // (2.1.88) items the game's outfit wouldn't take: they drop off whoever wore them
 		docWrite("outfits", fmt.Sprintf("%s: the game's outfit wouldn't take %d item(s): %v", npcName(pedID), len(r.Bad), r.Bad))
 	}

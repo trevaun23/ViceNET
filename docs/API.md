@@ -557,6 +557,20 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.42 added
+
+- `GET /api/v1/hangouts`: `templates` (each with `id`, `name`, `activity`, `tier`, `steps` and `seed`), `plans` (the latest 30 outing ideas, each with organizer, text, activity, template, `when`, `by_text`, status, why and `quest_id`), and `templates_ok`.
+- `POST /api/v1/hangouts` takes:
+  - `organizer` (any person ID);
+  - `mode` (`start` / `invite`);
+  - `template` (an ID, `random`, or empty);
+  - `activity`, `participants` (person IDs) and `preferences`.
+
+  `start` starts the hangout. `invite` has the organizer text it as an offer.
+- Phone actions `PlanHangout` (`activity`, `place`, `time`, `participants`, `preferences`) and `CreateHangoutQuest`.
+- ViceNet.asi's clothset reply carries `hold`: the model outfit hold made before the change (`held` / `already` / `none` / `off` / `refused` / `player`). `GET /api/v1/outfit/transactions` shows it under `native` as `model_outfit_hold`.
+- The ACT `approach` command takes `brisk` as its argument (a brisk walk; `run` as before).
+
 ## What 2.2.41 added
 
 - `GET /api/v1/clothing/rigs`:

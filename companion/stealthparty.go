@@ -127,7 +127,7 @@ func partyStealthState() string {
 
 // stealthWhisper: this speaker's lines go out as whispers now (a companion, the party discreet).
 func stealthWhisper(id string) bool {
-	if id == "" || id == "player" || !isCompanionID(id) {
+	if id == "" || id == "player" || !isCompanionID(id) || speakerInVehicle(id) { // (2.2.42) never in a car
 		return false
 	}
 	switch partyStealthState() {
@@ -164,7 +164,7 @@ func stealthTone(tone string) string {
 
 // stealthNote: for a companion's prompt while the party is discreet.
 func stealthNote(n NPC) []string {
-	if !isCompanionNPC(n) {
+	if !isCompanionNPC(n) || speakerInVehicle(n.ID) { // (2.2.42) in a car they talk normally
 		return nil
 	}
 	switch partyStealthState() {
@@ -196,4 +196,18 @@ func webStealth(mux *http.ServeMux) {
 		stLogMu.Unlock()
 		writeJSON(w, out)
 	})
+}
+
+// speakerInVehicle (2.2.42): they're in a car (or on a bike) right now. Nobody whispers in a car: there's no one to
+// hide from in there, and the party's stealth or caution outside doesn't carry into it.
+func speakerInVehicle(id string) bool {
+	if id == "" || id == "player" {
+		return false
+	}
+	s := currentWorld()
+	if s == nil {
+		return false
+	}
+	p, ok := s.ped(id)
+	return ok && p.Veh && !p.Dead
 }

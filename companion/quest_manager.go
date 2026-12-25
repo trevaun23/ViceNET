@@ -199,7 +199,9 @@ func validateQuest(q *Quest) error {
 		return fmt.Errorf("giver: %v", err)
 	}
 	q.GiverID, q.GiverKey, q.GiverName = g.VNID, g.Key, g.Name
-	if _, err := contactKey(g.Key); err != nil {
+	// (2.2.42) a visit (they come to you) and a hangout (agreed in person) need no number: nothing is texted. An
+	// offer by text still does (offerQuest checks).
+	if _, err := contactKey(g.Key); err != nil && !encounterQuest(*q) && q.Hangout == nil {
 		return fmt.Errorf("giver: %s can't text you (you don't have their number)", g.Name)
 	}
 	if len(q.Objectives) == 0 {
@@ -342,7 +344,7 @@ func mapVals(m map[string]string) []string {
 // createQuest: a validated quest, kept as a draft until it's offered.
 func createQuest(q *Quest, source string) (Quest, error) {
 	if !C().QuestsEnabled {
-		return Quest{}, errors.New("quests are turned off (Quests > Settings)")
+		return Quest{}, errors.New("Missions & Hangouts are turned off (Missions & Hangouts > Settings)")
 	}
 	if err := validateQuest(q); err != nil {
 		return Quest{}, err
@@ -397,7 +399,7 @@ func offerQuest(id, text string) (Quest, error) {
 	}
 	if pending >= C().QuestMaxPending {
 		questMu.Unlock()
-		return Quest{}, fmt.Errorf("%d offers are already waiting on you (Quests > Settings)", pending)
+		return Quest{}, fmt.Errorf("%d offers are already waiting on you (Missions & Hangouts > Settings)", pending)
 	}
 	if _, err := questActor(q.GiverID); err != nil {
 		questMu.Unlock()
