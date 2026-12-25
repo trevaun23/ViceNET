@@ -66,6 +66,15 @@ func copyQuest(q *Quest) Quest {
 	c.Objectives = nil
 	for _, o := range q.Objectives {
 		oc := *o
+		if o.Params != nil { // (2.2.43) its own map: the live step keeps writing to its own while a copy is read
+			oc.Params = make(map[string]any, len(o.Params))
+			for k, v := range o.Params {
+				oc.Params[k] = v
+			}
+		}
+		if o.OnDecision != nil {
+			oc.OnDecision = copyMapSS(o.OnDecision)
+		}
 		c.Objectives = append(c.Objectives, &oc)
 	}
 	c.Locations = map[string]*QuestLocation{}

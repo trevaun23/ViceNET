@@ -12,9 +12,11 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"math/rand"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -201,4 +203,220 @@ func apiHangouts(h func(string, func(http.ResponseWriter, *http.Request))) {
 		}
 		ok(w, map[string]any{"plan": p.ID, "mode": in.Mode, "note": "IntelEngine is writing it (a few seconds); its state is under Plans"})
 	})
+}
+
+// ---------------------------------------------------------------- the places an outing can use (2.2.42)
+
+// hangoutKinds: what kind of place fits the activity they named.
+var hangoutKindWords = []struct {
+	kind string
+	said *regexp.Regexp
+	name *regexp.Regexp
+	cats []string
+}{
+	{"food", regexp.MustCompile(`(?i)\b(taco|tacos|food|eat|eating|dinner|lunch|breakfast|brunch|burger|pizza|bite|grill|bbq|wings|sushi|diner|restaurant|hungry|starving|snack|fries|cuban|chinese|mexican|soul food)\b`),
+		regexp.MustCompile(`(?i)\b(taco|taqueria|burger|grill|pizza|caf[eé]|diner|restaurant|bistro|cantina|kitchen|bbq|wings|chicken|noodle|sushi|deli|bakery|cluckin|crust|donut|food|eat|comida|lanchonete|restaurante|churrasc)`),
+		[]string{"Food & Drink"}},
+	{"drinks", regexp.MustCompile(`(?i)\b(drink|drinks|bar|beer|shots|cocktail|club|clubbing|dance|dancing|nightlife|party|night out|live music)\b`),
+		regexp.MustCompile(`(?i)\b(bar|club|lounge|pub|tavern|saloon|nightclub|boate|taverna)\b`),
+		[]string{"Nightlife", "Food & Drink"}},
+	{"coffee", regexp.MustCompile(`(?i)\b(coffee|caf[eé]|latte|smoothie|juice)\b`),
+		regexp.MustCompile(`(?i)\b(coffee|caf[eé]|juice|smoothie|bean)\b`), []string{"Food & Drink"}},
+	{"beach", regexp.MustCompile(`(?i)\b(beach|sand|swim|ocean|waves|pier|boardwalk)\b`),
+		regexp.MustCompile(`(?i)\b(beach|pier|boardwalk|praia)\b`), []string{"Nature & Landmarks"}},
+	{"scenic", regexp.MustCompile(`(?i)\b(view|scenic|sunset|drive|park|walk|chill|relax)\b`),
+		regexp.MustCompile(`(?i)\b(park|view|point|pier|lookout|garden|marina)\b`), []string{"Nature & Landmarks", "Entertainment & Leisure"}},
+	{"shopping", regexp.MustCompile(`(?i)\b(shop|shopping|mall|clothes|store)\b`),
+		regexp.MustCompile(`(?i)\b(mall|shop|store|boutique|outlet)\b`), []string{"Shops"}},
+}
+
+func placeUsable(p Place) bool {
+	if p.Name == "" || offLimitsPlace(p) != "" || storyHomeName(p.Name) || strings.ContainsAny(p.Name, "?\"") {
+		return false
+	}
+	return !strings.Contains(p.Flags, "closed") && !strings.Contains(p.Flags, "demolished") && !strings.Contains(p.Flags, "may-not-exist") && !strings.Contains(p.Flags, "under-construction")
+}
+
+// hangoutAreaNamed: a district or area of the map named in their words ("Little Haiti"), the longest one named.
+func hangoutAreaNamed(text string) string { return hangoutAreaNamedIn(places, text) }
+
+func hangoutAreaNamedIn(places []Place, text string) string {
+	low := " " + strings.ToLower(text) + " "
+	best := ""
+	for _, p := range places {
+		for _, a := range []string{p.District, p.Area} {
+			if len(a) < 4 || len(a) <= len(best) {
+				continue
+			}
+			if strings.Contains(low, " "+strings.ToLower(a)+" ") || strings.Contains(low, " "+strings.ToLower(a)+",") || strings.Contains(low, " "+strings.ToLower(a)+".") {
+				best = a
+			}
+		}
+	}
+	return best
+}
+
+// hangoutPlaces: the real places that fit what they said: the area they named (if any) and the kind of place
+// (food for tacos, a bar for drinks...), nearest first; else the right kind near where they are. At most 25.
+func hangoutPlaces(g NPC, p *hangoutPlan) (area string, list []Place, kinds []string) {
+	return hangoutPlacesIn(places, g, p)
+}
+
+func hangoutPlacesIn(places []Place, g NPC, p *hangoutPlan) (area string, list []Place, kinds []string) {
+	said := p.Text + " " + p.Activity + " " + p.Prefs
+	area = hangoutAreaNamedIn(places, said)
+	var nameRes []*regexp.Regexp
+	cats := map[string]bool{}
+	for _, k := range hangoutKindWords {
+		if k.said.MatchString(said) {
+			kinds = append(kinds, k.kind)
+			nameRes = append(nameRes, k.name)
+			for _, c := range k.cats {
+				cats[c] = true
+			}
+		}
+	}
+	fits := func(pl Place) bool {
+		if len(kinds) == 0 {
+			return true
+		}
+		if cats[pl.Category] {
+			return true
+		}
+		for _, re := range nameRes {
+			if re.MatchString(pl.Name) {
+				return true
+			}
+		}
+		return false
+	}
+	bx, by := 0.0, 0.0
+	if s := currentWorld(); s != nil {
+		bx, by = s.Player.X, s.Player.Y
+	}
+	if p.Phone {
+		if a := homeOf(g); a != nil && (a.X != 0 || a.Y != 0) {
+			bx, by = a.X, a.Y
+		}
+	}
+	type pd struct {
+		p Place
+		d float64
+	}
+	var inArea, near []pd
+	seen := map[string]bool{}
+	ax, ay, an := 0.0, 0.0, 0.0
+	for _, pl := range places {
+		ln := strings.ToLower(pl.Name)
+		if seen[ln] || !placeUsable(pl) {
+			continue
+		}
+		if area != "" && (strings.EqualFold(pl.District, area) || strings.EqualFold(pl.Area, area)) {
+			ax, ay, an = ax+pl.X, ay+pl.Y, an+1
+			if fits(pl) {
+				seen[ln] = true
+				inArea = append(inArea, pd{pl, math.Hypot(pl.X-bx, pl.Y-by)})
+			}
+			continue
+		}
+		if fits(pl) {
+			d := math.Hypot(pl.X-bx, pl.Y-by)
+			if d < 5000 {
+				near = append(near, pd{pl, d})
+			}
+		}
+	}
+	if area != "" && len(inArea) == 0 && an > 0 { // the area has none of that kind: the right kind nearest to it
+		cx, cy := ax/an, ay/an
+		for i := range near {
+			near[i].d = math.Hypot(near[i].p.X-cx, near[i].p.Y-cy)
+		}
+	}
+	sort.Slice(inArea, func(i, j int) bool { return inArea[i].d < inArea[j].d })
+	sort.Slice(near, func(i, j int) bool { return near[i].d < near[j].d })
+	for _, x := range inArea {
+		list = append(list, x.p)
+	}
+	for _, x := range near {
+		if len(list) >= 25 {
+			break
+		}
+		if !seen[strings.ToLower(x.p.Name)] {
+			seen[strings.ToLower(x.p.Name)] = true
+			list = append(list, x.p)
+		}
+	}
+	if len(list) > 25 {
+		list = list[:25]
+	}
+	return area, list, kinds
+}
+
+// hangoutPlacesText: the places paragraph for the planning call.
+func hangoutPlacesText(g NPC, p *hangoutPlan) string {
+	area, list, kinds := hangoutPlaces(g, p)
+	if len(list) == 0 {
+		return ""
+	}
+	var b []string
+	for _, pl := range list {
+		b = append(b, fmt.Sprintf("%s (%s, %s)", pl.Name, strings.ToLower(firstNonEmpty(pl.Category, "place")), firstNonEmpty(pl.District, pl.Area)))
+	}
+	out := "- PLACES FOR THIS OUTING (use ONLY these for its steps, by the exact name; they replace the job list above): " + strings.Join(b, "; ") + ".\n"
+	inArea := 0
+	for _, pl := range list {
+		if area != "" && (strings.EqualFold(pl.District, area) || strings.EqualFold(pl.Area, area)) {
+			inArea++
+		}
+	}
+	switch {
+	case area != "" && inArea > 0:
+		out += fmt.Sprintf("- %s named %s: every place of the outing is one of the places in %s above.\n", g.Name, area, area)
+	case area != "":
+		out += fmt.Sprintf("- %s named %s, but no place of that kind there is known: use the nearest fitting one above.\n", g.Name, area)
+	}
+	if len(kinds) > 0 {
+		out += "- What they said they'd do decides the kind of place (" + strings.Join(kinds, ", ") + "): pick the place above that fits their words best (a taco place for tacos, a bar for drinks). Don't turn it into something else.\n"
+	}
+	return out
+}
+
+// hangoutPlaceCheck: when they named an area that has fitting places, the outing's places are there.
+func hangoutPlaceCheck(g NPC, p *hangoutPlan, q *Quest) error {
+	return hangoutPlaceCheckIn(places, g, p, q)
+}
+
+func hangoutPlaceCheckIn(places []Place, g NPC, p *hangoutPlan, q *Quest) error {
+	area, list, _ := hangoutPlacesIn(places, g, p)
+	if area == "" {
+		return nil
+	}
+	has := false
+	for _, pl := range list {
+		if strings.EqualFold(pl.District, area) || strings.EqualFold(pl.Area, area) {
+			has = true
+		}
+	}
+	if !has {
+		return nil
+	}
+	for k, l := range q.Locations {
+		if l == nil || l.Place == "" {
+			continue
+		}
+		pl, ok := Place{}, false
+		for _, x := range places {
+			if strings.EqualFold(x.Name, l.Place) {
+				pl, ok = x, true
+				break
+			}
+		}
+		if !ok {
+			pl, ok = realPlace(l.Place)
+		}
+		if ok && !(strings.EqualFold(pl.District, area) || strings.EqualFold(pl.Area, area)) {
+			return fmt.Errorf("location %q (%s) isn't in %s, where %s said: use a place in %s from the outing's list", k, l.Place, area, g.Name, area)
+		}
+	}
+	return nil
 }

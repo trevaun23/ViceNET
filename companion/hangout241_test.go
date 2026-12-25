@@ -41,6 +41,18 @@ func nextWorld(s **Snapshot, f func(n *Snapshot)) {
 	setWorld(&n)
 }
 
+// settleHangout: a finished hangout's rewards (and their events) are given in the background: wait for them, so their
+// events don't reach the tests after this one.
+func settleHangout(id string) {
+	for i := 0; i < 100; i++ {
+		if q, _ := questCopy(id); q.Hangout == nil || q.Hangout.Ended != "" {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	time.Sleep(300 * time.Millisecond)
+}
+
 func movePed(s *Snapshot, id string, x, y float64) {
 	for i := range s.Peds {
 		if s.Peds[i].ID == id {
@@ -164,6 +176,7 @@ func TestHangoutTimeAccumulatesAndPauses(t *testing.T) {
 	if q.Hangout.Ended != "completed" || len(q.Hangout.Rewarded) == 0 {
 		t.Fatalf("completing the hangout rewards the people there: %q %+v", q.Hangout.Ended, q.Hangout.Rewarded)
 	}
+	settleHangout(c.ID)
 }
 
 func TestHangoutRewardsOnceNoCash(t *testing.T) {
@@ -213,6 +226,7 @@ func TestHangoutRewardsOnceNoCash(t *testing.T) {
 	if g, _ := questCopy(c2.ID); len(g.Hangout.Rewarded) != 0 {
 		t.Fatal("ended early with no time together: no reward", g.Hangout.Rewarded)
 	}
+	time.Sleep(300 * time.Millisecond) // the reward events, given in the background
 }
 
 func TestHangoutInviteScalesWithRelationship(t *testing.T) {
@@ -414,5 +428,86 @@ func TestBizQuestWithoutNumber(t *testing.T) {
 	q2 := newTestQuest(n, 0)
 	if _, err := createQuest(q2, "test"); err == nil {
 		t.Fatal("a texted job still needs their number")
+	}
+}
+
+// ---- 2.2.42: the purchase step, the places that fit what they said, the marker
+
+func TestHangoutRefreshmentsAnyWay(t *testing.T) {
+	s, org, fr := hangoutWorld(t)
+	q := hangoutQuest(org, fr, 30)
+	q.Objectives = []*QuestObjective{
+		{ID: "o1", Type: "GoToLocation", Params: map[string]any{"locationKey": "beach", "radius": 25.0}},
+		{ID: "o2", Type: "PurchaseRefreshments", Params: map[string]any{"locationKey": "beach", "radius": 20.0}},
+	}
+	c, err := createQuest(q, "hangout")
+	if err != nil {
+		t.Fatal(err)
+	}
+	startHangoutQuest(c.ID)
+	if got, _ := questCopy(c.ID); !got.Tracked {
+		t.Fatal("a hangout is tracked from the start (its waypoint and route)")
+	}
+	// next door (90 m off the spot, past the plan's 20 m): the game sees you out for food with them there
+	nextWorld(&s, func(n *Snapshot) { n.Player.X, n.Player.Y = 490, 400 })
+	notePurchase(Event{Type: "activity_recognized", Originator: "player", Text: "Jason is out for food with Whitney White at Maximo Grill", X: 490, Y: 400})
+	nextWorld(&s, func(n *Snapshot) { n.Player.X, n.Player.Y = 405, 400 })
+	questTick() // at the place: the drive's done
+	questTick() // the food, seen before this step came up, counts
+	got, _ := questCopy(c.ID)
+	if got.Status != QCompleted {
+		t.Fatalf("eating next door during the outing counts for the refreshments: %s %s", got.Status, got.Objectives[1].Progress)
+	}
+	settleHangout(c.ID)
+}
+
+func TestHangoutGiftCounts(t *testing.T) {
+	_, org, fr := hangoutWorld(t)
+	q := hangoutQuest(org, fr, 30)
+	q.Objectives = []*QuestObjective{{ID: "o1", Type: "PurchaseRefreshments", Params: map[string]any{"locationKey": "beach"}}}
+	c, err := createQuest(q, "hangout")
+	if err != nil {
+		t.Fatal(err)
+	}
+	startHangoutQuest(c.ID)
+	notePurchase(Event{Type: "item_given", Originator: "player", Target: "vn:" + org.VNID, Text: "Jason gave Cheeseburguer to them", X: 430, Y: 410})
+	questTick()
+	if got, _ := questCopy(c.ID); got.Status != QCompleted {
+		t.Fatal("handing someone on the outing something near the place counts", got.Objectives[0].Progress)
+	}
+	settleHangout(c.ID)
+	// someone not on the outing: nothing
+	before := len(buys)
+	notePurchase(Event{Type: "item_given", Originator: "player", Target: "vn-99999", Text: "Jason gave a soda to a stranger"})
+	if len(buys) != before {
+		t.Fatal("a gift to someone not on the outing isn't the outing's food")
+	}
+}
+
+func TestHangoutPlacesWhereTheySaid(t *testing.T) {
+	_, org := questTestWorld(t)
+	ps := []Place{
+		{Name: "Burger Shot - Downtown", District: "Downtown", Category: "Shops", X: 100, Y: 100},
+		{Name: "Taqueria El Sol", District: "Little Haiti", Category: "Food & Drink", X: 3000, Y: 3000},
+		{Name: "Haiti Hardware", District: "Little Haiti", Category: "Shops", X: 3010, Y: 3000},
+		{Name: "Bar Uno", District: "Downtown", Category: "Nightlife", X: 120, Y: 100},
+	}
+	p := &hangoutPlan{Text: "We could hit that new taco spot in Little Haiti, the one open 'til three.", Activity: "tacos", Organizer: org.Key}
+	area, list, kinds := hangoutPlacesIn(ps, org, p)
+	if area != "Little Haiti" || len(list) == 0 || list[0].Name != "Taqueria El Sol" || indexOf(kinds, "food") < 0 {
+		t.Fatalf("the taco place in Little Haiti comes first: %q %v %v", area, list, kinds)
+	}
+	for _, pl := range list {
+		if pl.Name == "Haiti Hardware" {
+			t.Fatal("a hardware store isn't a taco spot")
+		}
+	}
+	q := &Quest{Locations: map[string]*QuestLocation{"x": {Place: "Burger Shot - Downtown"}}}
+	if err := hangoutPlaceCheckIn(ps, org, p, q); err == nil {
+		t.Fatal("Burger Shot downtown for a taco spot in Little Haiti is refused (written again)")
+	}
+	q.Locations["x"].Place = "Taqueria El Sol"
+	if err := hangoutPlaceCheckIn(ps, org, p, q); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -200,7 +200,8 @@ func presenceSteps() []liveStep {
 		if o == nil || o.Status != ObjActive {
 			continue
 		}
-		out = append(out, liveStep{copyQuest(q), *o})
+		cq := copyQuest(q) // (2.2.43) the step from the copy: its own params, not the live step's map
+		out = append(out, liveStep{cq, *cq.Objectives[q.Current]})
 		if (endsAt[o.Type] || o.Type == "AcquireVehicle" || o.Type == "DeliverVehicle" || o.Type == "ProtectVehicle") && q.Current+1 < len(q.Objectives) {
 			for i := q.Current + 1; i < len(q.Objectives) && i <= q.Current+3; i++ {
 				nx := q.Objectives[i]

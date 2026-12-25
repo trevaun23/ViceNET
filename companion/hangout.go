@@ -180,6 +180,7 @@ const hangoutObjTypes = "CollectParticipants, MeetGroup, GoToLocation, VisitLoca
 // hangoutExtra (2.2.41): planned apart (by text or from the dashboard), and a template's shape.
 func hangoutExtra(g NPC, p *hangoutPlan) string {
 	var b strings.Builder
+	b.WriteString(hangoutPlacesText(g, p)) // (2.2.42) the places that fit what they said, where they said
 	if p.Phone {
 		fmt.Fprintf(&b, "- %s and %s are NOT together now (it was planned by text). The FIRST step brings them together: either MeetGroup at the meeting place with %s's own id (%s) in participantIds (plus anyone coming), or CollectParticipants where %s is (their id in participantIds) when %s is picking them up. Every later step that needs them lists them too.\n", g.Name, playerName(), g.Name, g.VNID, g.Name, playerName())
 		if p.When != "" {
@@ -277,6 +278,16 @@ func buildHangoutQuest(planID string, startNow bool) (string, error) {
 	p.Status = "planning"
 	pc := *p
 	hgMu.Unlock()
+	// (2.2.42) the player knows to expect it when the writing takes a moment (one notice, only if it isn't ready in 4 s)
+	go func() {
+		time.Sleep(4 * time.Second)
+		hgMu.Lock()
+		st := p.Status
+		hgMu.Unlock()
+		if st == "planning" {
+			noticeInfo("", "Hangout", pc.Name+" is putting the plan together: the map marker and route will show in a few seconds.")
+		}
+	}()
 	fail := func(err error) (string, error) {
 		hgMu.Lock()
 		p.Status, p.Why = "failed", err.Error()
@@ -331,6 +342,9 @@ func parseHangoutQuest(out string, g NPC, p *hangoutPlan) (*Quest, error) {
 	}
 	if len(q.Objectives) > 5 {
 		return nil, fmt.Errorf("%d steps: a hangout has 1 to 5", len(q.Objectives))
+	}
+	if err := hangoutPlaceCheck(g, p, q); err != nil { // (2.2.42) where they said
+		return nil, err
 	}
 	if t, ok := hangoutTemplateByID(p.Template); ok {
 		var got []string
@@ -462,12 +476,55 @@ func startHangoutQuest(id string) {
 	q.setStatus(QInProgress, "a hangout: agreed in person")
 	q.StartedAt, q.DecidedAt = time.Now(), time.Now()
 	startObjectiveLocked(q, 0)
+	// (2.2.42) tracked: the waypoint and route go to the first step right away (2.2.41 left it untracked: no route
+	// until someone set the GPS by hand), and its map icon comes with the next blip pass (2 s)
+	for _, x := range questByID {
+		x.Tracked = false
+	}
+	q.Tracked = true
 	saveQuestsLocked()
 	cq := copyQuest(q)
 	questMu.Unlock()
 	questEvent("quest_started", cq, string(QDraft), "hangout")
-	questNotice(cq, "Hangout", cq.Title)
+	questWaypoint(cq)
+	where := ""
+	if o := cq.cur(); o != nil {
+		if l, err := questLoc(&cq, o); err == nil && l.Label != "" {
+			where = " First: " + firstNonEmpty(o.Description, l.Label) + " (marked on your map)."
+		}
+	}
+	questNotice(cq, "Hangout", cq.Title+"."+where)
+	go hangoutSayPlan(cq)
 	uiDirty()
+}
+
+// hangoutSayPlan (2.2.42): the organiser, if they're with you, says the plan as it really is (the places the outing
+// uses), so what they said and the mission match. By text, the plan note carries it into their next text.
+func hangoutSayPlan(q Quest) {
+	if q.Hangout == nil {
+		return
+	}
+	org := npcSnapshot(entOf(q.Hangout.Organizer))
+	s := currentWorld()
+	if org.ID == "" || s == nil {
+		return
+	}
+	p, ok := s.ped(org.ID)
+	if !ok || p.Dead || s.distToPlayer(p) > 15 {
+		return
+	}
+	var steps []string
+	for _, o := range q.Objectives {
+		d := firstNonEmpty(o.Description, o.Type)
+		if l, err := questLoc(&q, o); err == nil && l.Label != "" && !strings.Contains(strings.ToLower(d), strings.ToLower(l.Label)) {
+			d += " (" + l.Label + ")"
+		}
+		steps = append(steps, d)
+	}
+	trig := fmt.Sprintf("(The plan for your outing with %s is set: %s. Say it to them in a few words, as your plan, naming the place: if it isn't the exact spot you mentioned, say so naturally, e.g. that you'll go there instead.)", playerName(), strings.Join(steps, ", then "))
+	time.Sleep(1500 * time.Millisecond)
+	id := org.ID
+	requestSpeak(P1Directed, "hangout-plan", trig, 0, func(t *SpeechTurn) { npcRespondT(id, "player", trig, 0, t) })
 }
 
 // ---------------------------------------------------------------- the hangout steps
@@ -592,7 +649,7 @@ func init() {
 		}})
 	regObj(&objHandler{Name: "SpendTimeTogether", Phase: 1, Hangout: true, Desc: "Time together at a place: it counts only while you and enough of them are there (a short absence pauses it).",
 		Params: []objParam{{"locationKey", "string", "the place", true}, {"durationGameMinutes", "number", "game minutes (usually 30-480; 10-720 accepted)", true}, {"participantIds", "list", "who (default: everyone on the outing)", false},
-			{"minimumParticipants", "number", "how many of them must be there (default all, at least 1)", false}, {"radius", "number", "metres (default 40)", false},
+			{"minimumParticipants", "number", "how many of them must be there (default all, at least 1)", false}, {"radius", "number", "metres (at least 75)", false},
 			{"activity", "string", "dining | drinks | nightlife | beach | shopping | scenic | relax | coffee | time", false}},
 		Validate: func(q *Quest, o *QuestObjective) error {
 			if _, err := questLoc(q, o); err != nil {
@@ -619,7 +676,7 @@ func init() {
 			if dt < 0 || dt > 15 { // a time skip (sleep, a load): not counted
 				dt = 0
 			}
-			r := placeR(o, 40)
+			r := math.Max(placeR(o, 75), 75) // (2.2.42) the place and right around it (next door, the lot, the sidewalk)
 			keys := objPeopleKeys(q, o)
 			min := int(pNum(o, "minimumParticipants", float64(len(keys))))
 			if min > len(keys) {
@@ -659,22 +716,26 @@ func init() {
 			}
 			return objResult{Progress: prog}
 		}})
-	regObj(&objHandler{Name: "PurchaseRefreshments", Phase: 1, Hangout: true, Desc: "Buy food or drinks there: a real purchase, as the game reports it.",
-		Params:   []objParam{{"locationKey", "string", "the place", true}, {"radius", "number", "metres (default 60)", false}},
+	regObj(&objHandler{Name: "PurchaseRefreshments", Phase: 1, Hangout: true, Desc: "Get food or drinks there: any purchase nearby, something handed to someone on the outing, or eating or drinking there together. Not a particular item.",
+		Params:   []objParam{{"locationKey", "string", "the place", true}, {"radius", "number", "metres (default 150: next door counts)", false}},
 		Validate: func(q *Quest, o *QuestObjective) error { _, err := questLoc(q, o); return err },
 		Tick: func(q *Quest, o *QuestObjective, s *Snapshot, gm int64) objResult {
 			l, err := questLoc(q, o)
 			if err != nil {
 				return objResult{Failed: true, Reason: err.Error()}
 			}
-			if t, ok := lastPurchaseNear(l.X, l.Y, placeR(o, 60), o.StartedAt); ok {
-				_ = t
+			r := math.Max(placeR(o, 150), 150) // next door counts, whatever radius the plan gave
+			since := q.StartedAt               // (2.2.42) anything during the outing near the place counts, even before this step came up
+			if since.IsZero() {
+				since = o.StartedAt
+			}
+			if _, ok := lastPurchaseNear(l.X, l.Y, r, since); ok {
 				return objResult{Done: true}
 			}
-			if d := math.Hypot(s.Player.X-l.X, s.Player.Y-l.Y); d > placeR(o, 60) {
-				return objResult{Progress: fmt.Sprintf("get something at %s (%s away)", l.Label, distWords(d))}
+			if d := math.Hypot(s.Player.X-l.X, s.Player.Y-l.Y); d > r {
+				return objResult{Progress: fmt.Sprintf("get something to eat or drink at or near %s (%s away)", l.Label, distWords(d))}
 			}
-			return objResult{Progress: "buy something to eat or drink here"}
+			return objResult{Progress: "buy anything to eat or drink nearby, or hand someone on the outing something"}
 		}})
 	regObj(&objHandler{Name: "DropOffParticipants", Phase: 1, Hangout: true, Desc: "Take everyone home: each counts once they're at their place and out of your car.",
 		Params: []objParam{{"participantIds", "list", "who (default: everyone on the outing)", false}, {"radius", "number", "metres from their home (default 30)", false}},
@@ -721,17 +782,40 @@ func init() {
 		}})
 }
 
-// purchases (player_bought events) for PurchaseRefreshments
+// (2.2.42) what counts as getting food or drinks for PurchaseRefreshments: any purchase near the place (the game's
+// cash, or the bank paying on foot), anything handed to someone on the outing, eating or drinking (health up), or the
+// game seeing you out for food or drinks with them. Not the exact item the step's words name. The 2.2.41 step heard
+// only a cash purchase: a meal bought next door and handed to Whitney left it stuck.
 var (
 	buyMu sync.Mutex
 	buys  []struct {
 		at   time.Time
 		x, y float64
+		how  string
 	}
 )
 
+var foodOutRe = regexp.MustCompile(`(?i)\b(out for (food|drinks?|a drink|coffee)|ate or drank|eating|drinking)\b`)
+
 func notePurchase(e Event) {
-	if e.Type != "player_bought" {
+	how := ""
+	switch e.Type {
+	case "player_bought":
+		how = "bought something"
+	case "item_given", "item_handed":
+		if e.Originator != "player" {
+			return
+		}
+		if _, on := activeHangoutOf(relKey(e.Target)); !on {
+			return
+		}
+		how = "handed something over"
+	case "activity_recognized", "player_activity":
+		if !foodOutRe.MatchString(e.Text) {
+			return
+		}
+		how = "ate or drank there"
+	default:
 		return
 	}
 	x, y := e.X, e.Y
@@ -744,7 +828,8 @@ func notePurchase(e Event) {
 	buys = append(buys, struct {
 		at   time.Time
 		x, y float64
-	}{time.Now(), x, y})
+		how  string
+	}{time.Now(), x, y, how})
 	if len(buys) > 50 {
 		buys = buys[len(buys)-50:]
 	}
@@ -1070,6 +1155,9 @@ func hangoutNote(n NPC) []string {
 	cur := ""
 	for i, o := range q.Objectives {
 		d := firstNonEmpty(o.Description, o.Type)
+		if l, err := questLoc(&q, o); err == nil && l.Label != "" && !strings.Contains(strings.ToLower(d), strings.ToLower(l.Label)) {
+			d += " at " + l.Label // (2.2.42) the real place, so what they say matches the plan
+		}
 		switch {
 		case o.Status == ObjCompleted:
 			done = append(done, d)
@@ -1096,6 +1184,7 @@ func hangoutNote(n NPC) []string {
 	if len(left) > 0 {
 		note += " Still planned: " + strings.Join(left, "; ") + "."
 	}
+	note += " These are the places of the plan: talk about them, not somewhere else."
 	return []string{note}
 }
 
