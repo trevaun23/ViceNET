@@ -27,7 +27,8 @@ type objHandler struct {
 	Name     string
 	Desc     string
 	Params   []objParam
-	Phase    int // the phase that brings it (1 = now)
+	Phase    int  // the phase that brings it (1 = now)
+	Hangout  bool // (2.2.41) a hangout step: offered only for hangouts
 	Validate func(q *Quest, o *QuestObjective) error
 	Start    func(q *Quest, o *QuestObjective, s *Snapshot)
 	Tick     func(q *Quest, o *QuestObjective, s *Snapshot, gameMin int64) objResult

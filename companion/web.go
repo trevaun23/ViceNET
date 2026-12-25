@@ -55,6 +55,8 @@ func runWeb() {
 	webDialogueTraces(mux)
 	webMemFilter(mux)     // (2.2.40) memory eligibility and the opt-in cleanup
 	webPlayerReplies(mux) // (2.2.40) every line you said to someone, answered or why not
+	webClothRigs(mux)     // (2.2.41) clothing rig compatibility
+	webOutfitTx(mux)      // (2.2.41) outfit transaction records
 	webWorkingMemory(mux)
 	webVehSpawn(mux) // (2.2.29)
 	webRelProgress(mux)

@@ -711,7 +711,8 @@ func runVisit(v *Visit) {
 				v.crewSent, v.crewAt = true, time.Now()
 				go spawnCrew(v, p)
 			}
-			if d <= 30 && !v.attacked && v.Crew > 0 && !crewReady(v, s) && time.Since(v.crewAt) < 60*time.Second {
+			// (2.2.41) up to 20 s (was a minute): an encounter that's already started doesn't stand waiting
+			if d <= 30 && !v.attacked && v.Crew > 0 && !crewReady(v, s) && time.Since(v.crewAt) < 20*time.Second {
 				if !p.Veh && time.Since(v.lastCmd) > 4*time.Second {
 					v.lastCmd = time.Now()
 					sendCmd("ACT", "goto", v.Ent, noID, fmt.Sprintf("%.1f,%.1f,%.1f", p.X, p.Y, p.Z)) // stay put

@@ -22,8 +22,15 @@ func workOutfitPieces(e Employee) []string {
 	case e.Outfit == "custom":
 		pieces = e.Pieces
 	case e.Outfit == "role":
-		if r, ok := staffRoleOf(e.Role); ok {
-			pieces = r.Pieces
+		if r, ok := staffRoleOf(e.Role); ok { // (2.2.41) the uniform for their own sex: what they're really given
+			n := npcSnapshot(e.Key)
+			male := n.Male
+			if w := currentWorld(); w != nil {
+				if p, have := w.ped(n.ID); have {
+					male = p.Male
+				}
+			}
+			pieces = rolePiecesFor(r, male)
 		}
 	case strings.HasPrefix(e.Outfit, "like:"):
 		return []string{"an outfit like " + npcName(strings.TrimPrefix(e.Outfit, "like:")) + "'s"}
@@ -66,7 +73,10 @@ func onDutyNote(n NPC) []string {
 		desc = " The job, as " + playerName() + " put it: " + e.Desc + "."
 	}
 	out := []string{fmt.Sprintf("[ON DUTY] You're at work right now: %s at %s.%s That shapes everything while you're on the clock: what you do (you do the work, the way that job is done), how you talk to %s (he's your boss: talk to him the way someone in your role talks to the owner, about the work first), what you ask him for (things about the job and the place), and how you talk with your coworkers (the work, the place, the customers, the shift: like people working together, not strangers hanging out). Off-topic chat is fine in passing, but the job comes first.", firstNonEmpty(e.Role, "staff"), e.WorkName, desc, playerName())}
-	if p := workOutfitPieces(e); len(p) > 0 && inWorkOutfit(e, s) {
+	staffMu.Lock()
+	dressed := staffDressed[e.Key]
+	staffMu.Unlock()
+	if p := workOutfitPieces(e); len(p) > 0 && inWorkOutfit(e, s) && dressed { // (2.2.41) only once it's really on
 		out = append(out, fmt.Sprintf("You're wearing your work outfit: %s. It's the uniform for your job here: you know you have it on and why, so you never remark on it like it's a surprise or something random.", strings.Join(p, ", ")))
 	}
 	if w := workOutfitsAround(n, s); w != "" {

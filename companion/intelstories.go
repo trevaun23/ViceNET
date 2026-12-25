@@ -94,6 +94,12 @@ func storyView(r *StoryRec, s *Snapshot) map[string]any {
 		}
 		m["visit"] = true
 	}
+	if ev := storyBizOf(r.ID); ev != nil { // (2.2.41) a business visit: its real stage, outcomes and timeline
+		bv := bizView(ev, s)
+		m["business"] = bv
+		state = fmt.Sprint(bv["stage"])
+		live = ev.Result == nil || ev.Result.Load() == 0 || !(ev.Life != nil && ev.Life.has("Resolved"))
+	}
 	m["state"] = state
 	m["live"] = live
 	return m

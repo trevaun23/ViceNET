@@ -200,6 +200,8 @@ type Config struct {
 	QuestInPerson                 bool             `json:"quest_in_person"`     // (2.2.38) people you know ask you for help face to face
 	QuestInPersonCooldownMin      int              `json:"quest_in_person_cooldown_min"`
 	CompanionCasualQuests         bool             `json:"companion_casual_quests"` // (2.2.39) companions can ask for small things in person and be part of jobs (never receiving)
+	HangoutInvites                bool             `json:"hangout_invites"`         // (2.2.41) friends text hangout invitations now and then
+	HangoutInviteMinutes          int              `json:"hangout_invite_minutes"`  // (2.2.41) about this often at most (real minutes)
 	MeetupIcon                    string           `json:"meetup_icon"`             // location | objective | dot
 	CompanionIcon                 string           `json:"companion_icon"`          // location | objective | dot
 	CompanionIconColour           string           `json:"companion_icon_colour"`   // friendly | yellow | blue | green | none
@@ -607,7 +609,9 @@ func defaultConfig() *Config {
 		QuestIntelMinutes:             40,   // (2.2.7)
 		QuestInPerson:                 true, // (2.2.38)
 		QuestInPersonCooldownMin:      45,
-		CompanionCasualQuests:         true, // (2.2.39)
+		CompanionCasualQuests:         true,
+		HangoutInvites:                true,
+		HangoutInviteMinutes:          90, // (2.2.41)
 		MeetupIcon:                    "location",
 		CompanionIcon:                 "location",
 		CompanionIconColour:           "friendly",

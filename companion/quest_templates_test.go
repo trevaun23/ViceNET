@@ -30,8 +30,11 @@ func TestQuestTemplates(t *testing.T) {
 	if checkBlocks([]string{"DeliverItem", "AcquireItem"}) == nil {
 		t.Error("DeliverItem before AcquireItem allowed")
 	}
-	if checkBlocks([]string{"GoToLocation"}) == nil {
-		t.Error("one part allowed")
+	if err := checkBlocks([]string{"GoToLocation"}); err != nil { // (2.2.41) 1 to 5 parts
+		t.Errorf("one part refused: %v", err)
+	}
+	if checkBlocks([]string{"GoToLocation", "GoToLocation", "GoToLocation", "GoToLocation", "GoToLocation", "GoToLocation"}) == nil {
+		t.Error("six parts allowed")
 	}
 	sh := &intelShape{Blocks: []string{"AcquireItem", "DeliverItem"}}
 	if err := sh.check("```json\n{\"objectives\":[{\"type\":\"AcquireItem\"},{\"type\":\"DeliverItem\"}]}\n```"); err != nil {

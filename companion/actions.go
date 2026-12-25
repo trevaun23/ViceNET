@@ -480,6 +480,22 @@ var actionDefs = []*ActionDef{
 			}
 			return bizResolve(ev, false, "they refused")
 		}},
+	{Name: "BizEndTalk", Category: "Business", DefaultOn: true,
+		Description: "You came to {{ player.name }}'s place on business: they put you off or sent you away WITHOUT an answer (\"I'll think about it\", \"come back later\"). What you set out for that happens: you leave it for now (a crew shaking them down takes it as a no).",
+		Effect:      "the visit ends without a decision; they leave (or, for a crew, it counts as a refusal)", When: "on a business visit, once they've put you off (2.2.41)",
+		eligible: func(p Ped, n NPC, s *Snapshot) bool {
+			ev := bizVisitorOf(p.ID)
+			return ev != nil && ev.Result != nil && ev.Result.Load() == 0
+		},
+		run: func(s *Snapshot, n NPC, prm map[string]string) string {
+			ev := bizVisitorOf(n.ID)
+			said, at := lastPlayerLineTo(ev.Leader)
+			if prm["_forced"] != "1" && (time.Since(at) > 2*time.Minute || bizPlayerChoice(said) != "end") {
+				prm["_failed"] = playerName() + " hasn't put it off (nothing they said was that)"
+				return ""
+			}
+			return bizEndTalk(ev, "they put you off")
+		}},
 	{Name: "AcceptItemFromPlayer", Category: "Items & money", DefaultOn: true, Params: `{"item": "what the player hands you"}`,
 		Description: "Take something the player is handing you (\"here, take my sunglasses\", \"take my gun\"). Only when they actually offer it in words: never when they refuse, and never take it yourself.", Effect: "ViceNet inventory: moves it from the player to you (a gun leaves the player's inventory for real and goes into yours: you can draw and use it once the game confirms it)", When: "the player offered it",
 		eligible: func(p Ped, n NPC, s *Snapshot) bool { return bizVisitorOf(p.ID) == nil }, // (2.2.10) a visitor shaking you down can't take your things

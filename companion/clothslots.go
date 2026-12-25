@@ -66,6 +66,25 @@ func hotCofVIeDir() string {
 
 func loadItemSlots() {
 	slotOnce.Do(func() {
+		// (2.2.41) ViceNet's own catalogue first (shipped: no other mod needed); an installed Hot-CofVIe adds to it
+		loadRigCatalogue()
+		rigMu.Lock()
+		for k, r := range rigCat {
+			var sl []string
+			for _, x := range r.Slots {
+				x = strings.ToUpper(x)
+				if len(x) == 8 && isHex(x) && x != slotEveryItem {
+					sl = append(sl, x)
+				}
+			}
+			if len(sl) > 0 {
+				itemSlots[k] = sl
+			}
+		}
+		rigMu.Unlock()
+		if len(itemSlots) > 0 {
+			slotSource = "ViceNet catalogue " + clothCatVersion
+		}
 		d := hotCofVIeDir()
 		if d == "" {
 			return
@@ -144,7 +163,29 @@ func isHex(s string) bool {
 // slotsOf: the game's slots of an item (8 or 16 hex), nil when they aren't known.
 func slotsOf(id string) []string {
 	loadItemSlots()
+	slotExtraMu.RLock()
+	if sl, ok := slotExtra[kitOf(id)]; ok {
+		slotExtraMu.RUnlock()
+		return sl
+	}
+	slotExtraMu.RUnlock()
 	return itemSlots[kitOf(id)]
+}
+
+// slotExtra (2.2.41): slots set at run time (tests), read under a lock; itemSlots itself is written once.
+var (
+	slotExtraMu sync.RWMutex
+	slotExtra   = map[string][]string{}
+)
+
+func setSlotExtra(kit string, slots []string) {
+	slotExtraMu.Lock()
+	defer slotExtraMu.Unlock()
+	if slots == nil {
+		delete(slotExtra, kitOf(kit))
+		return
+	}
+	slotExtra[kitOf(kit)] = slots
 }
 
 // sharesSlot: two items with known slots that can't be worn together. known=false: one of them has no slot data.
@@ -171,6 +212,9 @@ func pieceConflicts(newID, newCat, wornID, wornCat string) bool {
 	}
 	if c, known := sharesSlot(newID, wornID); known {
 		return c
+	}
+	if newCat == "" || wornCat == "" { // (2.2.41) unknown: no evidence they take each other's place
+		return false
 	}
 	return conflicts(newCat)[wornCat]
 }

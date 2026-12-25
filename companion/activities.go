@@ -350,6 +350,9 @@ func actFinish(a ActivitySession) {
 		if key == "" || key == "player" {
 			continue
 		}
+		if hangoutCovers(id) { // (2.2.41) on a hangout: its rewards and its one shared experience come at the end
+			continue
+		}
 		if kind != "" && C().RelProgression && a.OfferID == "" && !plannedCovers(a, id) { // a planned one is rewarded by its offer
 			applyRel(key, "activity:"+a.ID+":"+key, kind, "activity", reason, nil, RewardCtx{Initiated: a.Initiator == "player", Requested: a.OfferID != ""})
 		}

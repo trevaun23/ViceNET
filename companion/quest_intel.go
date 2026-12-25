@@ -241,8 +241,8 @@ func parseIntelQuestX(out string, g NPC, casual bool) (*Quest, string, error) {
 	if strings.TrimSpace(j.Offer) == "" {
 		return nil, "", fmt.Errorf("\"offer_text\" is empty")
 	}
-	if len(j.Objectives) == 0 || len(j.Objectives) > 6 {
-		return nil, "", fmt.Errorf("1 to 6 objectives")
+	if len(j.Objectives) == 0 || len(j.Objectives) > 5 { // (2.2.41) five at most, everywhere
+		return nil, "", fmt.Errorf("1 to 5 objectives")
 	}
 	cash := pocketCash(g.Key)
 	if j.Reward < 0 {
@@ -407,7 +407,7 @@ func intelQuestPrompt(g NPC) string {
 	b.WriteString("\nSTEPS THE GAME CAN CHECK (the only things a job can ask for):\n")
 	for _, name := range sortedKeys(objHandlers) {
 		h := objHandlers[name]
-		if !h.supported() {
+		if !h.supported() || h.Hangout { // (2.2.41) hangout steps are offered for hangouts only
 			continue
 		}
 		var ps []string
@@ -437,7 +437,7 @@ RULES:
 - IDs (vn-...) go ONLY in params and "people": never in "why", "offer_text" or a step's "description" (people don't talk in IDs).
 - People by their exact ID from the list (actorId / otherId). Places in "locations": {"key": {"place": "exact name from PLACES"}} or {"key": {"locationType": "home" or "work", "actorId": "vn-..."}}. Steps use those keys.
 - "why" says why %s needs this, plainly (it's shown to %s before they accept). "offer_text" is the text %s sends, in their own voice, saying what and why.
-- Reward: $0 for a favour between friends, otherwise fair for the work and within their cash. 2 to 4 steps is usual.
+- Reward: $0 for a favour between friends, otherwise fair for the work and within their cash. 1 to 5 steps (five at most), only as many as the job really needs: never padded.
 
 Answer only JSON:
 {"title":"short","why":"why they need it, one or two sentences","offer_text":"their text to %s","category":"favor | work | personal | business","reward":0,"hours_to_finish":0,"people":["vn-..."],"new_people":[],"locations":{"key":{"place":"..."}},"objectives":[{"type":"...","params":{...},"description":"the step in a few words"}]}`,

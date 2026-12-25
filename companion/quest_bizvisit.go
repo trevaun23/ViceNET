@@ -55,21 +55,31 @@ func createBizQuest(ev *bizEvent, pick bizPick) {
 		return
 	}
 	leader := npcSnapshot(ev.Leader)
-	if leader.VNID == "" {
+	// (2.2.41) visitors made for the visit have no ViceNet ID (they aren't persistent): the live person stands in,
+	// so every visit at your place runs as a quest (before: none of those did)
+	actor := firstNonEmpty(leader.VNID, leader.Key, ev.Leader)
+	if actor == "" {
 		return
 	}
 	group := firstNonEmpty(pick.Group, "visitors")
 	q := &Quest{TemplateID: "business_protection_visit", Title: capFirst(group) + " at " + ev.Place, Category: "business",
-		Summary: pick.Purpose, GiverID: leader.VNID, GiverKey: leader.Key, GiverName: leader.Name, Source: encounterSource + ":business",
+		Summary: pick.Purpose, GiverID: actor, GiverKey: leader.Key, GiverName: leader.Name, Source: encounterSource + ":business",
 		OfferDurationGameMinutes: 60}
+	endWords := "they leave without an answer"
+	for _, o := range ev.Outcomes {
+		if o.ID == "end" {
+			endWords = o.Description
+		}
+	}
 	yesWords, noWords := firstNonEmpty(pick.IfYes, "they get what they came for and go"), firstNonEmpty(pick.IfNo, "they leave")
 	q.Objectives = []*QuestObjective{
 		{ID: "arrive", Type: "BusinessVisitStage", Description: "They come to you and say what they want", Params: map[string]any{"stage": "arrive"}},
-		{ID: "talk", Type: "SpeakToNPC", Description: "Hear them out: " + pick.Purpose, Params: map[string]any{"actorId": leader.VNID, "topic": pick.Purpose, "requireAcknowledgement": false, "exchanges": 1}},
-		{ID: "decide", Type: "MakeDecision", Description: "Accept or refuse", Params: map[string]any{"actorId": leader.VNID, "options": []any{"accept", "refuse"}},
-			OnDecision: map[string]string{"accept": "outcome_yes", "refuse": "outcome_no"}},
+		{ID: "talk", Type: "SpeakToNPC", Description: "Hear them out: " + pick.Purpose, Params: map[string]any{"actorId": actor, "topic": pick.Purpose, "requireAcknowledgement": false, "exchanges": 1}},
+		{ID: "decide", Type: "MakeDecision", Description: "Accept, refuse or send them off", Params: map[string]any{"actorId": actor, "options": []any{"accept", "refuse", "end"}},
+			OnDecision: map[string]string{"accept": "outcome_yes", "refuse": "outcome_no", "end": "outcome_end"}},
 		{ID: "outcome_yes", Type: "BusinessVisitStage", Description: "You agreed: " + yesWords, Params: map[string]any{"stage": "yes"}, OnSuccess: "depart", OutcomeID: "accepted"},
 		{ID: "outcome_no", Type: "BusinessVisitStage", Description: "You refused: " + noWords, Params: map[string]any{"stage": "no"}, OnSuccess: "depart", OutcomeID: "refused"},
+		{ID: "outcome_end", Type: "BusinessVisitStage", Description: "You sent them off without an answer: " + endWords, Params: map[string]any{"stage": "end"}, OnSuccess: "depart", OutcomeID: "ended"},
 		{ID: "depart", Type: "BusinessVisitStage", Description: "They leave", Params: map[string]any{"stage": "depart"}, EndsQuest: true},
 	}
 	c, err := createQuest(q, encounterSource+":business")
@@ -197,10 +207,10 @@ func init() {
 		Params: []objParam{{"stage", "string", "arrive, yes, no or depart", true}},
 		Validate: func(q *Quest, o *QuestObjective) error {
 			switch pStr(o, "stage") {
-			case "arrive", "yes", "no", "depart":
+			case "arrive", "yes", "no", "end", "depart":
 				return nil
 			}
-			return errors.New("stage: arrive, yes, no or depart")
+			return errors.New("stage: arrive, yes, no, end or depart")
 		},
 		Tick: func(q *Quest, o *QuestObjective, s *Snapshot, gm int64) objResult {
 			ev := bizOfQuest(q.ID)
@@ -241,6 +251,12 @@ func init() {
 				if res == 0 {
 					go bizResolve(ev, false, "you refused")
 					return objResult{Progress: "they take it badly"}
+				}
+				return objResult{Done: true}
+			case "end": // (2.2.41) sent off without an answer
+				if res == 0 {
+					go bizEndTalk(ev, "you ended the conversation")
+					return objResult{Progress: "they're leaving it for now"}
 				}
 				return objResult{Done: true}
 			case "depart":

@@ -1283,8 +1283,13 @@ func apiLife(h func(string, func(http.ResponseWriter, *http.Request))) {
 			ok2(w, nil)
 		})
 	}
-	outfitOp("fix-face", func(n NPC, _ map[string]string) error { return fixFace(n.ID) })
+	outfitOp("fix-face", func(n NPC, _ map[string]string) error { return outfitErr(fixFaceFull(n.ID)) }) // (2.2.41) identity and clothes
 	outfitOp("original", func(n NPC, _ map[string]string) error { return putOriginalBack(n.ID) })
+	outfitOp("fix-outfit", func(n NPC, _ map[string]string) error { return outfitErr(fixOutfit(n.ID)) })
+	// (2.2.41) {"which": "original" | "personal" | "uniform" | "temporary"}
+	outfitOp("restore", func(n NPC, in map[string]string) error {
+		return outfitErr(restoreOutfit(n.ID, firstNonEmpty(in["which"], "original")))
+	})
 	outfitOp("copy", func(n NPC, in map[string]string) error {
 		if in["from"] == "" {
 			return errors.New(`{"from": "player" or a person}`)
@@ -1297,7 +1302,7 @@ func apiLife(h func(string, func(http.ResponseWriter, *http.Request))) {
 			}
 			from = f.ID
 		}
-		return copyOutfit(n.ID, from)
+		return outfitErr(copyOutfitR(n.ID, from, in["adapted"] == "true")) // (2.2.41) exact unless adapted
 	})
 	h("GET /api/v1/player/stealth", func(w http.ResponseWriter, r *http.Request) {
 		ok2(w, map[string]any{"crouching": crouching(), "speech_radius_m": speechRadius()})

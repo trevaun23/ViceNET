@@ -102,6 +102,26 @@ func questTagTick() {
 			}
 		}
 	}
+	// (2.2.41) the people collected for an outing are with you until they're dropped off or it ends
+	for id, qid := range hangoutTagWants(s) {
+		tagMu.Lock()
+		already := tagQ[id] == qid
+		tagMu.Unlock()
+		want[id] = qid
+		if already {
+			continue
+		}
+		n := npcSnapshot(id)
+		if n.Following || n.Guard {
+			continue
+		}
+		if makeCompanion(id, "outing") {
+			tagMu.Lock()
+			tagQ[id] = qid
+			tagMu.Unlock()
+			docWrite("quests", n.Name+" is with you for the outing")
+		}
+	}
 	// whoever the missions don't need with you any more goes back to their own life
 	tagMu.Lock()
 	var drop []string

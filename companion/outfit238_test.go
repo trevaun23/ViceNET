@@ -26,17 +26,26 @@ func TestClothSlotConflicts(t *testing.T) {
 }
 
 func TestRolePiecesForSex(t *testing.T) {
-	r := StaffRole{Pieces: []string{"L"}, MalePieces: []string{"M"}, FemalePieces: []string{"F"}}
+	r := StaffRole{MalePieces: []string{"M"}, FemalePieces: []string{"F"}}
 	if rolePiecesFor(r, true)[0] != "M" || rolePiecesFor(r, false)[0] != "F" {
 		t.Fatal("sex-specific uniform")
 	}
+	// (2.2.41) never the other sex's uniform
 	r.FemalePieces = nil
-	if rolePiecesFor(r, false)[0] != "M" {
-		t.Fatal("falls back to the other sex's")
+	if p := rolePiecesFor(r, false); len(p) != 0 {
+		t.Fatalf("a woman got the men's uniform: %v", p)
 	}
-	r.MalePieces = nil
-	if rolePiecesFor(r, true)[0] != "L" {
-		t.Fatal("falls back to the pre-2.2.38 one")
+	r = StaffRole{FemalePieces: []string{"F"}}
+	if p := rolePiecesFor(r, true); len(p) != 0 {
+		t.Fatalf("a man got the women's uniform: %v", p)
+	}
+	// the pre-2.2.38 one-list uniform counts for the sex it was read from only
+	r = StaffRole{Pieces: []string{"L"}, PiecesMale: true}
+	if p := rolePiecesFor(r, true); len(p) != 1 || p[0] != "L" {
+		t.Fatal("old men's uniform lost")
+	}
+	if p := rolePiecesFor(r, false); len(p) != 0 {
+		t.Fatal("old men's uniform given to a woman")
 	}
 }
 

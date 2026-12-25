@@ -75,7 +75,37 @@ func copyQuest(q *Quest) Quest {
 	}
 	c.History = append([]QuestHistoryEntry(nil), q.History...)
 	c.Participants = append([]QuestParticipant(nil), q.Participants...)
+	if q.Hangout != nil { // (2.2.41) its maps change while a copy is read
+		h := *q.Hangout
+		h.Participants = append([]string(nil), h.Participants...)
+		h.With = append([]string(nil), h.With...)
+		h.Surprises = append([]HangoutSurprise(nil), h.Surprises...)
+		h.Present, h.Rewarded, h.Names = copyMapSI(h.Present), copyMapSS(h.Rewarded), copyMapSS(h.Names)
+		c.Hangout = &h
+	}
 	return c
+}
+
+func copyMapSI(m map[string]int) map[string]int {
+	if m == nil {
+		return nil
+	}
+	o := make(map[string]int, len(m))
+	for k, v := range m {
+		o[k] = v
+	}
+	return o
+}
+
+func copyMapSS(m map[string]string) map[string]string {
+	if m == nil {
+		return nil
+	}
+	o := make(map[string]string, len(m))
+	for k, v := range m {
+		o[k] = v
+	}
+	return o
 }
 
 func allQuests() []Quest {
@@ -177,6 +207,9 @@ func validateQuest(q *Quest) error {
 	}
 	if len(q.Objectives) > 12 {
 		return errors.New("at most 12 objectives")
+	}
+	if n := questPathLen(q); n > 5 { // (2.2.41) five steps at most on any way through it (branches can hold more in all)
+		return fmt.Errorf("%d steps one after the other: a quest has at most 5", n)
 	}
 	for i, p := range q.Participants {
 		n, err := questActor(p.ActorID)
@@ -730,10 +763,19 @@ func announceQuest(a questAnnounce) {
 		questNotice(q, "Mission Expired", q.Title)
 		questEvent("quest_expired", q, a.prev, a.extra)
 	case "quest_failed":
+		if q.Hangout != nil { // (2.2.41) a hangout that fell through: a little for the time really spent
+			go hangoutEnded(q, false)
+		}
 		questNotice(q, "Mission Failed", q.Title+": "+a.extra)
 		addMemory(q.GiverKey, fmt.Sprintf("The job you gave %s (%s) fell through: %s.", playerName(), q.Title, a.extra))
 		questEvent("quest_failed", q, a.prev, a.extra)
 	case "quest_completed":
+		if q.Hangout != nil { // (2.2.41) no job, no pay: the hangout's own rewards, once per person
+			questNotice(q, "Hangout", q.Title+": a good time")
+			go hangoutEnded(q, true)
+			questEvent("quest_completed", q, a.prev, "")
+			return
+		}
 		questNotice(q, "Mission Completed", q.Title)
 		addMemory(q.GiverKey, fmt.Sprintf("%s did the job you asked for: %s.", playerName(), q.Title))
 		if !encounterQuest(q) {
@@ -877,6 +919,9 @@ func endQuest(id string, to QuestStatus, reason string, from []QuestStatus) (Que
 	c := copyQuest(q)
 	questMu.Unlock()
 	uiDirty()
+	if c.Hangout != nil && prev == QInProgress { // (2.2.41) ended early: a little for the time really spent
+		go hangoutEnded(c, false)
+	}
 	if to == QAbandoned {
 		questNotice(c, "Mission Failed", c.Title+": abandoned")
 		addMemory(c.GiverKey, fmt.Sprintf("%s dropped the job you gave them (%s).", playerName(), c.Title))
@@ -1074,4 +1119,57 @@ func skipBetweenLocked(q *Quest, next int) {
 			x.Status, x.Reason = ObjSkipped, "another branch was taken"
 		}
 	}
+}
+
+// questPathLen (2.2.41): the most objectives the player can go through on one way through the quest: in order,
+// or following branches (onSuccess / onFailure / onDecision), to a step that ends it.
+func questPathLen(q *Quest) int {
+	idx := map[string]int{}
+	for i, o := range q.Objectives {
+		if o != nil && o.ID != "" {
+			idx[o.ID] = i
+		}
+	}
+	memo := map[int]int{}
+	var walk func(i int, seen map[int]bool) int
+	walk = func(i int, seen map[int]bool) int {
+		if i < 0 || i >= len(q.Objectives) || q.Objectives[i] == nil || seen[i] {
+			return 0
+		}
+		if v, ok := memo[i]; ok {
+			return v
+		}
+		seen[i] = true
+		o := q.Objectives[i]
+		var nexts []int
+		if !o.EndsQuest {
+			if o.OnSuccess != "" {
+				if j, ok := idx[o.OnSuccess]; ok {
+					nexts = append(nexts, j)
+				}
+			} else if len(o.OnDecision) == 0 {
+				nexts = append(nexts, i+1)
+			}
+			for _, id := range o.OnDecision {
+				if j, ok := idx[id]; ok {
+					nexts = append(nexts, j)
+				}
+			}
+		}
+		if o.OnFailure != "" {
+			if j, ok := idx[o.OnFailure]; ok {
+				nexts = append(nexts, j)
+			}
+		}
+		best := 0
+		for _, j := range nexts {
+			if v := walk(j, seen); v > best {
+				best = v
+			}
+		}
+		delete(seen, i)
+		memo[i] = best + 1
+		return best + 1
+	}
+	return walk(0, map[int]bool{})
 }

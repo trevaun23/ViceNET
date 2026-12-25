@@ -69,7 +69,7 @@ func apiQuests(h func(string, func(http.ResponseWriter, *http.Request))) {
 		var in struct {
 			GiverID  string   `json:"giverId"`
 			Template string   `json:"template"` // (2.2.23) a template's id, "random", or "" (free)
-			Blocks   []string `json:"blocks"`   // (2.2.23) the mission maker: 2-3 steps, in order
+			Blocks   []string `json:"blocks"`   // (2.2.23) the mission maker: 1-5 steps (2.2.41), in order
 			Hint     string   `json:"hint"`
 		}
 		_ = readJSON(r, &in)

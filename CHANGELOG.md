@@ -1,5 +1,59 @@
 # ViceNet changelog
 
+## 2.2.41
+
+**Outfits: one checked path for every change.** Copying, uniforms, Fix Face, putting their own clothes back on, the dashboard's outfit tools and automatic restores all go through the same transaction. It records what was asked, what the game really put on, what it refused, and any rollback.
+- **Rigs come first.** Every piece is checked against ViceNet's own clothing catalogue, which ships with ViceNet and no longer needs Hot-CofVIe. The catalogue has 5,125 records, each marked male rig, female rig, unisex or unknown. The rig comes from the item's own name in the game's item list (`_MR_` / `_FR_`). Hot-CofVIe's L/J letters are shop availability, not the rig, so they're no longer used for it. A piece seen on both rigs in the game's own original clothing becomes unisex. Unknown pieces aren't treated as fitting, except on someone of the same rig as the person they came from. Words in a name never decide.
+- **No more wrong-gender fallbacks.** A female employee never gets the male uniform. With no female uniform set, her own clothes stay on and the dashboard says so. Role uniforms are kept per sex, and Fix Role Outfit, Apply to all and Clear only touch that sex.
+- **Copying an outfit:** exact by default. Pieces that don't fit their rig are left off, and the pieces of their own that would have been replaced stay on. "Adapted" swaps in the nearest piece that fits and lists every swap.
+- **Full comparison.** What they wear is compared in full (every slot, the complete item code) before and after, so a partial change isn't counted as done.
+- **Rollback.** If a change takes something off and doesn't put the replacement on, what they had is put back. If that fails too, the transaction says so.
+- **Checks after the change:** read-only checks 5 and 10 seconds later. A piece lost late is recorded as lost later, and the outfit isn't saved as their kept one.
+- **One change at a time in the game.** ViceNet.asi now runs one outfit change at a time. Each outfit collection is held until the game is done with it (15 s after it dressed someone). A second change for the same person is refused until the first is done.
+- **Locks follow the person, not the game's entity.** After a respawn the lock and the record carry over, with the entity generation recorded.
+- **Fix Face:** rebuilds who they are first (head, hair, face), then puts their intended clothes back on, checked.
+- **"Dressing breaks" is gone.** There's no permanent flag any more. The same combination failing twice in 24 hours is skipped, and Fix outfit clears that.
+- **Put their own clothes back on:** uses the record of what the game first gave them, which never changes. Original, personal, uniform and temporary are separate states, and each can be restored from the dashboard.
+- **Saving an outfit:** permanent, temporary, as their own work uniform, or as the role uniform (that sex only). An empty outfit is never saved.
+- **Automatic restores count as done only after the check passes.**
+- **What they know about their clothes** comes from what the check found them wearing.
+- **Outfit tab:** the persistence modes, Fix outfit, the restore buttons, Adapted copy, and a transactions table with each step and result. `GET /api/v1/clothing/rigs` shows the catalogue state, and `?kit=` shows one item's rig and why.
+
+**Business visits start within a minute.** Based on the 2.2.40 log of a crew visit, in which every visitor's walk was replaced every 3 s and failed as "no progress":
+- Visits are checked every 5 s. If you're within 200 m (650 ft) they're announced and arrive on the same tick.
+- Each visitor gets one approach walk. It's sent again only if they've stopped, at most every 6 s.
+- A watchdog checks at 15, 30, 45 and 60 s and says which stage is late.
+- "Arrived" is marked only when they're really there: within 4 m (13 ft), or 6 m (20 ft) and stopped.
+- Stages have timestamps: announced, spawned, approaching, arrived, conversation, decision, executing outcome, resolved.
+- **Outcomes are planned with the visit:** accept, refuse, negotiate and end, each with what happens. They're on the visit's quest as branches.
+- **Your words decide.** A greeting or silence never decides. "Let's talk numbers" negotiates, and "not now" ends the talk without a decision.
+- Crews arrive together and stay together.
+- A visit's first steps come before background work.
+- The Director shows each visit's outcomes, its timeline, and what it's waiting on.
+
+**Hangouts.** A new quest category: outings with friends, with no pay.
+- **Planning in conversation.** Ask a companion or a friend to do something ("let's do something", "I'm bored") and they propose a concrete plan: where, what, maybe a friend of theirs. It's a plan until you agree. You can change it, call it off, or ask them to bring someone. "Let's go to the beach now" starts it straight away.
+- **Five steps at most.** Hangouts have only as many steps as the outing needs.
+- **New steps:**
+  - pick people up (several in one step) and meet a group;
+  - spend time together;
+  - buy food or drinks (a real purchase);
+  - introduce people;
+  - take everyone home.
+- **Time together** counts only while you and enough of them are really at the place. It pauses if someone leaves, and a time skip doesn't count. The progress shows minutes done and minutes wanted.
+- **Surprises** are planned up front, suggested only when their moment comes, and you can turn them down. They never take a hangout past five steps.
+- **Invitations:** now and then a friend texts you an invitation with Accept, Deny and Deny (Silent). Closer friends ask more often. Strangers and enemies never ask. You can turn invitations off or set how often in Quests → Settings.
+- **Rewards:**
+  - the relationship, by how long the outing was, through the relationship ledger;
+  - their needs, by what you did;
+  - one shared memory of the outing for each person there.
+
+  Rewards are given once, and only to people who were really there. Ending early gives a little for real time together.
+- People you pick up come along with you while they're on the outing and are let go afterwards. Companion movement is unchanged.
+- The Quests page has a Hangouts tab. Each hangout shows who's in it, the time each spent, and afterwards what it did for each of them. It never shows "$0".
+
+**Five steps at most for every quest.** This applies to IntelEngine jobs, companion favours, templates and the mission maker. Branching quests can have more steps in total, but no single path through them has more than five. The mission maker takes 1 to 5 parts.
+
 ## 2.2.40
 
 **Replies to you were held up for minutes (a 2.2.39 regression).** The "ask you for help in person" check added in 2.2.39 rebuilt the whole contact list from a copy of every person in your save, once per contact, for every rule of every action, for each person you spoke to. With a big save one reply took minutes: in the 2.2.39 log, "hey" to Enrique waited from 08:07:54 to 08:10:04, and "hello" to Rafael was never answered. It now checks only the person in front of you, and the person store is read in place. The same check on a test save of 1,500 people went from about 13 seconds to under 0.1 seconds.

@@ -816,8 +816,20 @@ func linkEntity(key, ent string) {
 			delete(npcs, old)
 		}
 	}
+	if n.ID != ent {
+		entityGen[key]++ // (2.2.41) a new body for them: outfit operations know theirs was replaced
+	}
 	n.ID = ent
 	byEntity[ent] = key
+}
+
+// entityGen (2.2.41): key -> how many times their live body was replaced (under npcMu).
+var entityGen = map[string]int{}
+
+func entityGenOf(key string) int {
+	npcMu.Lock()
+	defer npcMu.Unlock()
+	return entityGen[key]
 }
 
 func personaByID(vn string) (NPC, bool) {
