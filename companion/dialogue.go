@@ -1220,6 +1220,9 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 	}
 	tone = gameMoodTone(speaker, tone) // (2.1.95) the voice of the mood they're in right now
 	vol := volumeOf(tone, selfTalk)
+	if vol == "whisper" && speakerInVehicle(speaker) { // (2.2.42) no whispering in a car: said normally
+		vol, tone = "", ""
+	}
 	if onPhone && vol != "shout" {
 		vol = "phone"
 	}

@@ -87,6 +87,7 @@ func apiV1(mux *http.ServeMux) {
 	apiStatusTags(h) // (statustags.go) a mod's few words on a person, shown with them in prompts
 	apiLife(h)       // (2.2.2 apilife.go) schedules, homes, work, tourists, households, and 2.1.47-2.2.1's features
 	apiQuests(h)     // (2.2.5 quest_api.go) quests
+	apiHangouts(h)   // (2.2.41 hangouttpl.go) hangouts from the dashboard
 	apiGoto(h)       // (2.2.6 actor_goto.go) send someone somewhere, hear back how it went
 
 	// ---- mods

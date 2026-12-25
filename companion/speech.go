@@ -218,6 +218,12 @@ func sayToneVU(id, name, text, tone string, n NPC, vol string, urgent bool) *utt
 		text = stripSpeechLabel(strings.TrimSpace(text))
 	}
 	nn := n
+	if vol == "whisper" && speakerInVehicle(id) { // (2.2.42) no whispering in a car
+		vol = ""
+		if strings.Contains(strings.ToLower(tone), "whisper") {
+			tone = ""
+		}
+	}
 	if id != "" && vol != "whisper" && vol != "phone" && vol != "self" && !urgent && stealthWhisper(id) { // (2.2.31)
 		vol, tone = "whisper", stealthTone(tone)
 	}
