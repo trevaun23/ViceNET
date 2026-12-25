@@ -28,7 +28,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.2.40"
+#define VN_VERSION "2.2.41"
 
 namespace {
 
@@ -6958,13 +6958,59 @@ int pedOutfitItems(const Entity& p, uint64_t* out, int max, uint64_t* clothes = 
     return n;
 }
 struct ClothJob { char req[24]; Entity p; uint64_t add[48]; int nAdd; uint32_t rm[128]; int nRm; int stage; uint32_t coll; uint64_t holder[4]; int frames, n; bool active;
-                 bool base, first; uint32_t bad[16]; int nBad, nBase; };  // (2.1.88) base: start from the look they were made with; bad: items the outfit wouldn't take
+                 bool base, first; uint32_t bad[16]; int nBad, nBase; uint64_t seq; int waited; uint32_t collId; };  // (2.1.88) base: start from the look they were made with; bad: items the outfit wouldn't take
 ClothJob g_cloth[3];
+uint64_t g_clothSeq = 0;
+// (2.2.41) Outfit collections and tasks are owned until the game is done with them. A job whose ped went away, or
+// whose task didn't finish in time, hands its collection and pinned task here instead of releasing the collection
+// while the task may still use it (before: released at once on "they're gone", lost track of on a timeout). A
+// collection that dressed someone is held a while after the task finishes (the game may still be streaming the
+// new look from it) before it's released, so the next job never gets the same collection back mid-stream.
+struct ClothOwned { uint32_t coll = 0xFFFF; uint64_t holder[4] = {}; uint64_t since = 0, releaseAt = 0; bool pinned = false; };
+ClothOwned g_clothOwned[12];
+constexpr uint64_t kClothSettleMs = 15000, kClothOrphanBlockMs = 20000;
+void clothOwn(uint32_t coll, const uint64_t* holder, bool pinned, uint64_t holdMs) {
+    if (!ocValid(coll)) return;
+    uint64_t now = GetTickCount64();
+    ClothOwned* slot = nullptr;
+    for (auto& o : g_clothOwned) if (!ocValid(o.coll)) { slot = &o; break; }
+    if (!slot) {  // all taken: the oldest released task-free one goes first; a still-pinned one is never released
+        for (auto& o : g_clothOwned) if (!o.pinned && (!slot || o.since < slot->since)) slot = &o;
+        if (!slot) return;  // every slot owned by a running task: this one is leaked rather than released early
+        ocRel(slot->coll);
+    }
+    *slot = ClothOwned{};
+    slot->coll = coll; slot->since = now; slot->pinned = pinned; slot->releaseAt = pinned ? 0 : now + holdMs;
+    if (pinned && holder) for (int i = 0; i < 4; ++i) slot->holder[i] = holder[i];
+}
+void clothOwnedTick() {
+    uint64_t now = GetTickCount64();
+    for (auto& o : g_clothOwned) {
+        if (!ocValid(o.coll)) continue;
+        if (o.pinned) {
+            uint64_t at = vhsResolve(uint32_t(o.holder[0]));
+            bool done = !at || !readable(at, 64) || uint32_t((reinterpret_cast<const uint64_t*>(at)[2] >> 16) & 0xFF) >= 5;
+            if (!done) continue;
+            if (at && readable(at, 64)) vhsEngine(kVhsUnpinRva, o.holder, nullptr);
+            o.holder[0] = 0; o.pinned = false; o.releaseAt = now + 5000;  // a moment after the task ends
+            continue;
+        }
+        if (now >= o.releaseAt) { ocRel(o.coll); o = ClothOwned{}; }
+    }
+}
+int clothOwnedCount(bool pinnedOnly) { int n = 0; for (auto& o : g_clothOwned) if (ocValid(o.coll) && (!pinnedOnly || o.pinned)) ++n; return n; }
+bool clothOrphanBlocks() {  // a task still running for a job that ended recently: no new change until it's done
+    uint64_t now = GetTickCount64();
+    for (auto& o : g_clothOwned) if (ocValid(o.coll) && o.pinned && now - o.since < kClothOrphanBlockMs) return true;
+    return false;
+}
 void clothReply(ClothJob& j, bool ok, const char* why) {
+    if (ok && ocValid(j.coll)) { clothOwn(j.coll, nullptr, false, kClothSettleMs); j.coll = 0xFFFF; }  // (2.2.41) held while the look settles
     ocRel(j.coll); j.coll = 0xFFFF;  // (callers set it to 0xFFFF first when a task may still be using it)
     Out& o = g_out; o.reset();
     o.ch('{'); o.key("t"); o.str("clothset"); o.key("req"); o.str(j.req); o.key("id"); o.id(j.p); o.kb("ok", ok); o.ki("n", j.n);
     o.ki("nbase", j.nBase);
+    o.ki("coll", int64_t(j.collId)); o.ki("orphans", clothOwnedCount(true)); o.ki("held", clothOwnedCount(false)); o.ki("waited_frames", j.waited);
     o.key("bad"); o.ch('[');
     for (int i = 0; i < j.nBad; ++i) { if (i) o.ch(','); o.ch('"'); o.hex(j.bad[i], 8); o.ch('"'); }
     o.ch(']');
@@ -6991,9 +7037,21 @@ int clothTaskState(ClothJob& j) {
     return (st == 5 && q[4] == 0) ? 1 : -1;
 }
 void clothStep() {
+    clothOwnedTick();
+    // (2.2.41) one native outfit change at a time: only the oldest job runs; the others wait their turn (and none
+    // starts while a task of an ended job is still running)
+    ClothJob* cur = nullptr;
+    for (auto& j : g_cloth) if (j.active && (!cur || j.seq < cur->seq)) cur = &j;
+    for (auto& j : g_cloth) if (j.active && &j != cur) ++j.waited;
     for (auto& j : g_cloth) {
-        if (!j.active) continue;
-        if (!ENTITY::DOES_ENTITY_EXIST(j.p) || PED::IS_PED_DEAD_OR_DYING(j.p, TRUE)) { clothReply(j, false, "they're gone"); continue; }
+        if (!j.active || &j != cur) continue;
+        if (!ENTITY::DOES_ENTITY_EXIST(j.p) || PED::IS_PED_DEAD_OR_DYING(j.p, TRUE)) {
+            // (2.2.41) a task still using the collection keeps it: owned until the game is done with it
+            if ((j.stage == 1 || j.stage == 2) && uint32_t(j.holder[0])) { clothOwn(j.coll, j.holder, true, 0); j.coll = 0xFFFF; }
+            clothReply(j, false, "they're gone");
+            continue;
+        }
+        if (j.stage == 0 && clothOrphanBlocks()) { ++j.waited; if (j.waited < 1800) continue; }
         if (j.stage == 0) {
             if (!vhsGameBase() || getGameVersion() != kVhsBuild) { clothReply(j, false, "only game build 1.0.2.1 is known"); continue; }
             if (!nativeOk(N_OC_FETCH) || !nativeOk(N_OC_ADD) || !nativeOk(N_OC_INS)) { clothReply(j, false, "the game's outfit natives aren't there"); continue; }
@@ -7004,7 +7062,8 @@ void clothStep() {
                 // item by item), with the clothes ViceNet.exe lists put in on top
                 if (!nativeOk(N_OC_BASE)) { clothReply(j, false, "the game's base-look native isn't there"); continue; }
                 j.coll = ocReq();
-                if (!ocValid(j.coll)) { clothReply(j, false, "no outfit collection free"); continue; }
+                if (!ocValid(j.coll)) { clothReply(j, false, "native collection allocation failed"); continue; }
+                j.collId = j.coll;
                 nativeInit(N_OC_BASE); nativePush64(j.p.a); nativePush64(j.p.b); nativePush64(j.coll);
                 if ((nativeCall()[0] & 0xFF) == 0) { clothReply(j, false, "the look they were made with couldn't be read"); continue; }
                 uint64_t bl[160];
@@ -7054,7 +7113,7 @@ void clothStep() {
                         if (!cloth && !gone && !inL(uint32_t(cur[i]))) good = false;  // a piece of their body would be lost
                     }
                     if (good) {
-                        j.coll = mcol; j.n = nL;
+                        j.coll = mcol; j.n = nL; j.collId = mcol;
                         for (int b = 0; b < nmBad && j.nBad < 16; ++b) j.bad[j.nBad++] = mBad[b];
                         nativeInit(N_OC_FETCH); nativePush64(j.coll); nativePush64(0); nativePush64(token);
                         if (!clothTask(j, nativeCall()[0])) { clothReply(j, false, "the outfit couldn't be loaded (no task)"); continue; }
@@ -7100,7 +7159,8 @@ void clothStep() {
             }
             if (!j.first && nOldCloth == 0 && nCloth < 0) for (int a = 0; a < j.nAdd && nf < 208; ++a) fin[nf++] = j.add[a];
             j.coll = ocReq();
-            if (!ocValid(j.coll)) { clothReply(j, false, "no outfit collection free"); continue; }
+            if (!ocValid(j.coll)) { clothReply(j, false, "native collection allocation failed"); continue; }
+            j.collId = j.coll;
             int ins = 0, ownIn = 0;
             for (int i = 0; i < nf; ++i) {
                 if (ocIns(j.coll, fin[i])) { ++ins; if (j.first && i < j.nAdd) ++ownIn; }
@@ -7128,7 +7188,8 @@ void clothStep() {
             int r = clothTaskState(j);
             if (r == 0) {
                 if (++j.frames > 600) {  // the task stays pinned, and its collection is kept (it may still use it)
-                    const char* why = j.stage == 1 ? "the outfit didn't load in time" : "dressing didn't finish in time";
+                    const char* why = j.stage == 1 ? "native outfit task timed out (loading)" : "native outfit task timed out (dressing)";
+                    clothOwn(j.coll, j.holder, true, 0);  // (2.2.41) still owned: released once the task ends
                     j.coll = 0xFFFF; clothReply(j, false, why);
                 }
                 continue;
@@ -7207,6 +7268,8 @@ void clothSetCmd(const char* req, const Entity& p, const char* add, const char* 
     for (int i = 0; req[i] && i < 23; ++i) j->req[i] = req[i];
     j->p = p; j->coll = 0xFFFF;
     if (j == &tmp) { clothReply(*j, false, "three outfit changes already under way"); return; }
+    for (auto& x : g_cloth) if (x.active && &x != j && x.p == p) { j->active = false; clothReply(*j, false, "a change for them is already under way"); return; }  // (2.2.41)
+    j->seq = ++g_clothSeq;
     if (!p.valid() || !ENTITY::DOES_ENTITY_EXIST(p) || !ENTITY::IS_ENTITY_A_PED(p)) { clothReply(*j, false, "no such person"); return; }
     if (add && add[0] == 'b' && add[1] == 'a' && add[2] == 's' && add[3] == 'e' && add[4] == ':') { j->base = true; add += 5; }
     else if (add && add[0] == 'f' && add[1] == 'i' && add[2] == 'r' && add[3] == 's' && add[4] == 't' && add[5] == ':') { j->first = true; add += 6; }

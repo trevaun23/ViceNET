@@ -557,6 +557,42 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.41 added
+
+- `GET /api/v1/clothing/rigs`:
+  - catalogue version, counts by rig, whether Hot-CofVIe is installed, rig evidence, and the kits asked for with no record;
+  - `?kit=<item>`: that item's rig (`male` / `female` / `unisex` / `unknown`), why, its record and evidence.
+- `GET /api/v1/outfit/transactions?who=<name|key|entity>`: each outfit transaction. Each has:
+  - the operation, the model and rig, the source and its rig;
+  - the requested and removed items, and what they wore before;
+  - identity kits before and after, the steps and the verification times;
+  - `applied` / `rejected` / `missing`, the result, the rollback and the persistence;
+  - the late checks;
+  - the entity generation before and after.
+- `POST /api/v1/actors/{id}/outfit/fix-outfit`: forgets their dressing failures and puts on the outfit they should have.
+- `POST /api/v1/actors/{id}/outfit/restore` `{"which":"original|personal|uniform|temporary"}`.
+- `POST /api/v1/actors/{id}/outfit/copy` takes `"adapted":"true"`. The default is an exact copy.
+- `POST /api/v1/actors/{id}/outfit/fix-face` now rebuilds identity, then their clothes.
+- The dashboard outfit call (`POST /api/fw/outfits/{id}`):
+  - `persist` takes `permanent` / `temporary` / `uniform` / `role_uniform`;
+  - `adapted` (bool) for copies;
+  - ops `restore` (with `what`) and `fixoutfit`.
+- ViceNet.asi's clothset reply carries `coll`, `orphans`, `held` and `waited_frames`.
+- `GET /api/v1/intel/stories`: a business visit's story has a `business` view with:
+  - the stage, the timeline and what it's waiting on;
+  - the outcomes and the selected outcome;
+  - the participants, whether it took the fast path, the retries, and the vehicles wanted and made.
+- Business visit plans (planBiz) return `outcomes`. Each has `id` (`accept` / `refuse` / `negotiate` / `end`), `label`, `description`, `money`, `relationship`, `business`, `follow_up` and `ends`.
+- Action `BizEndTalk`: the visit ends with no decision.
+- Quests:
+  - `category: "hangout"` and a `hangout` object with the organizer, initiator, participants, names, tier, activity, `present` (game minutes per person), `with`, `rewarded`, `ended` and `surprises`.
+  - New objective types: `CollectParticipants`, `MeetGroup`, `SpendTimeTogether`, `PurchaseRefreshments` and `DropOffParticipants`. They're only for hangouts.
+  - Every quest has at most 5 objectives on any path. Branches can hold more in total.
+  - The mission maker's `blocks` take 1 to 5.
+- Actions `PlanHangout`, `CreateHangoutQuest`, `InviteFriendToHangout`, `ModifyHangout` and `CancelHangout`, with the decorators `can_plan_hangout`, `hangout_plan_open` and `hangout_open`.
+- Relationship-reward kinds `hangout_short`, `hangout_outing`, `hangout_extended`, `hangout_celebration` and `hangout_partial`.
+- Settings: `hangout_invites` (default true) and `hangout_invite_minutes` (default 90).
+
 ## What 2.2.40 added
 
 - `GET /api/v1/memory/eligibility`: memory eligibility. Returns:

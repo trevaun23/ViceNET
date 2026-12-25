@@ -122,6 +122,9 @@ func inferStepLocation(q *Quest, i int) {
 
 // stepPeople: the people a step needs there in person (for presence).
 func stepPeople(q Quest, o *QuestObjective) []string {
+	if l := pStrs(o, "participantIds"); len(l) > 0 && pStr(o, "locationKey") != "" { // (2.2.41) several people in one step
+		return l
+	}
 	if ps := personSteps[o.Type]; ps != nil {
 		var out []string
 		for _, k := range ps {

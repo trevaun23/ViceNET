@@ -913,16 +913,15 @@ func raiseCutForm(e Employee, said int) {
 
 // ---------------------------------------------------------------- outfits
 
-// applyEmployeeOutfitManual (2.2.28): you asked for this one person to be dressed: it's tried even if dressing
-// them took part of their face or hair off before (if it does again, the repair gives them their own look back
-// and they aren't dressed automatically after).
+// applyEmployeeOutfitManual (2.2.28; 2.2.41): you asked for this one person to be dressed (Fix Outfit): their
+// recorded dressing failures are cleared and it's tried again through the verified pipeline.
 func applyEmployeeOutfitManual(key string) string {
-	withNPC(key, func(x *NPC) { x.DressBreaks = false })
+	clearDressFails(key)
 	return applyEmployeeOutfit(key)
 }
 
-// applyEmployeeOutfit: the employee's outfit (the role's, or someone's they were told to look like) when it fits
-// their model; "" or why not.
+// applyEmployeeOutfit: the employee's outfit (the role's, their own uniform, or someone's they were told to look
+// like); "" when it's verified on, "deferred: …" when they aren't in the game, else why not.
 func applyEmployeeOutfit(key string) string {
 	msg := applyEmployeeOutfitRaw(key)
 	if _, ok := employeeOf(key); ok {
@@ -931,72 +930,76 @@ func applyEmployeeOutfit(key string) string {
 	return msg
 }
 
+// applyEmployeeOutfitRaw (2.2.41): the same pipeline as a companion's CopyOutfit (copyPiecesR → setPiecesR →
+// outfitTx), exactly: the pieces as captured (kit and state), only those that fit their rig, nothing swapped for
+// something like it. Whether they're a companion, and their body model, play no part. The pre-2.1.91 uniform kept
+// as a whole look (OutfitKey: a copy of someone respawned in it) is no longer used: it put another person's whole
+// appearance on them.
 func applyEmployeeOutfitRaw(key string) string {
 	e, ok := employeeOf(key)
 	if !ok {
 		return "not an employee"
 	}
 	n := npcSnapshot(key)
-	if n.DressBreaks { // (2.2.28) dressing them takes part of their face or hair off
-		return "not dressed: putting clothes on " + n.Name + " takes part of their face or hair off (they keep their own look)"
+	male := n.Male
+	if w := currentWorld(); w != nil {
+		if p, ok := w.ped(n.ID); ok {
+			male = p.Male
+		}
 	}
-	// (2.1.91) by clothing pieces, any build: only the pieces' sex matters (CopyOutfit's matching). The old way
-	// (a copy of them respawned in an outfit key) only worked on the same body model, a limit the game doesn't
-	// have for clothes.
+	sex := map[bool]string{true: "male", false: "female"}[male]
+	var pieces []string
+	var srcMale bool
+	var from string
 	switch {
 	case e.Outfit == "custom":
 		if len(e.Pieces) == 0 {
 			return "no custom outfit set"
 		}
-		if err := copyPieces(n.ID, e.Pieces, e.PiecesM); err != nil {
-			return "their outfit couldn't be put on: " + err.Error()
+		pieces, srcMale = e.Pieces, e.PiecesM
+		if e.PiecesM != male {
+			return fmt.Sprintf("their own uniform was captured from a %s rig and they have a %s rig: capture it again from someone of their rig", map[bool]string{true: "male", false: "female"}[e.PiecesM], sex)
 		}
-		return ""
-	case e.Outfit == "role":
-		if r, have := staffRoleOf(e.Role); have && len(rolePiecesFor(r, pedIsMale(n.ID))) > 0 {
-			if err := copyPieces(n.ID, rolePiecesFor(r, pedIsMale(n.ID)), r.PiecesMale); err != nil {
-				return "the role's outfit couldn't be put on: " + err.Error()
-			}
-			return ""
-		}
-	case strings.HasPrefix(e.Outfit, "like:"):
-		src := strings.TrimPrefix(e.Outfit, "like:")
-		if err := copyOutfit(n.ID, src); err == nil {
-			return ""
-		}
-	}
-	var ok2 bool
-	var okey, omk string
-	switch {
 	case e.Outfit == "role":
 		r, have := staffRoleOf(e.Role)
-		if !have || r.OutfitKey == "" {
+		if !have {
 			return "the role has no outfit yet"
 		}
-		okey, omk, ok2 = r.OutfitKey, r.OutfitMK, true
-	case strings.HasPrefix(e.Outfit, "like:"):
-		src := strings.TrimPrefix(e.Outfit, "like:")
-		k, good := readOutfit(src)
-		if !good {
-			return "that person's outfit couldn't be read"
-		}
-		okey, ok2 = k, true
-		if w := currentWorld(); w != nil {
-			if p, have := w.ped(src); have {
-				omk = p.MK
+		pieces, srcMale = rolePiecesFor(r, male), male
+		if len(pieces) == 0 {
+			if r.OutfitKey != "" && len(r.MalePieces) == 0 && len(r.FemalePieces) == 0 && len(r.Pieces) == 0 {
+				return "the " + e.Role + " uniform was saved before 2.1.91 as a whole look: capture it again (Make outfit the role's) from someone wearing it"
 			}
+			return "No " + sex + " uniform is configured for " + e.Role + ": their own clothes stay on"
 		}
-	}
-	if !ok2 {
+	case strings.HasPrefix(e.Outfit, "like:"):
+		from = strings.TrimPrefix(e.Outfit, "like:")
+	default:
 		return ""
 	}
-	if !sameModel(omk, n.ModelKey) || omk == "" {
-		return "the role's outfit was set before 2.1.91 (as a whole look, one body model only): set it again from someone wearing it and it goes on everyone"
+	if s := currentWorld(); s == nil || n.ID == "" {
+		return "deferred: they aren't in the game; it's put on when they are"
+	} else if p, ok := s.ped(n.ID); !ok || p.Dead {
+		return "deferred: they aren't in the game; it's put on when they are"
 	}
-	return wearOutfit(key, okey, omk)
+	var r outfitResult
+	if from != "" {
+		r = copyOutfitR(n.ID, from, false)
+	} else {
+		txSetSource(n.ID, firstNonEmpty(e.Role+" uniform", "uniform"), srcMale)
+		r = copyPiecesR(n.ID, pieces, &srcMale, false, e.Role+" uniform")
+	}
+	switch r.Status {
+	case "applied", "repaired":
+		return ""
+	case "partially_applied":
+		return "only partly on: " + outfitResultLine(r) + ". " + r.Note
+	}
+	return "their outfit couldn't be put on: " + firstNonEmpty(outfitErr(r).Error(), r.Status) + " " + r.Note
 }
 
-// wearOutfit: they're swapped for a copy of themselves dressed in that outfit key (same model only).
+// wearOutfit: they're swapped for a copy of themselves dressed in that outfit key (same model only). (2.2.41) Only
+// for putting their OWN earlier look back (letting an employee go), never another person's.
 func wearOutfit(key, okey, omk string) string {
 	withNPC(key, func(x *NPC) { x.Outfit, x.OutfitMK = okey, omk })
 	saveNPCStore()
@@ -1009,6 +1012,9 @@ func wearOutfit(key, okey, omk string) string {
 	if !ok || p.Dead || p.Veh {
 		return "" // they come back in it next time they're brought in
 	}
+	lk := outfitLock(n.ID) // (2.2.41) the same lock as every outfit change
+	lk.Lock()
+	defer lk.Unlock()
 	old := n.ID
 	id, err := spawnAt("SPAWN", n.ModelKey, p.X, p.Y, p.Z, p.H, okey)
 	if err != nil {
@@ -1032,58 +1038,75 @@ func wearOutfit(key, okey, omk string) string {
 	return ""
 }
 
-// setRoleOutfit: the outfit this employee wears becomes their role's; the others of that role with the same model put it on.
+// setRoleOutfit (2.2.41): the clothes this employee wears become their role's uniform for their sex only (the
+// other sex's uniform is untouched), and go on the others of the role and that sex who wear the role's uniform. A
+// custom outfit someone was given stays theirs; nobody of the other sex is dressed. Their own personal clothes
+// aren't changed by it.
 func setRoleOutfit(key string) string {
 	e, ok := employeeOf(key)
 	if !ok {
 		return ""
 	}
 	n := npcSnapshot(key)
-	// (2.1.91) the pieces they have on (the Outfit tab's list): those are the role's outfit now, for everyone
+	male := n.Male
+	if w := currentWorld(); w != nil {
+		if p, have := w.ped(n.ID); have {
+			male = p.Male
+		}
+	}
 	var pieces []string
 	if items, err := listWorn(n.ID); err == nil {
 		pieces = pieceItems(wornPieces(items))
 	}
-	k, good := readOutfit(n.ID)
-	if !good && len(pieces) == 0 {
+	if len(pieces) == 0 {
 		return "their outfit couldn't be read"
 	}
-	mk := n.ModelKey
-	if w := currentWorld(); w != nil {
-		if p, have := w.ped(n.ID); have {
-			mk = p.MK
-		}
-	}
+	sex := map[bool]string{true: "male", false: "female"}[male]
 	staffMu.Lock()
 	rk := strings.ToLower(e.Role)
 	if staff.Roles[rk] == nil {
 		staff.Roles[rk] = &StaffRole{Name: e.Role}
 	}
-	staff.Roles[rk].OutfitKey, staff.Roles[rk].OutfitMK, staff.Roles[rk].OutfitFrom = k, mk, e.Name
-	staff.Roles[rk].Pieces, staff.Roles[rk].PiecesMale = pieces, n.Male
-	if n.Male { // (2.2.38) the uniform for their sex; the other one stays as it was
-		staff.Roles[rk].MalePieces = pieces
-	} else {
-		staff.Roles[rk].FemalePieces = pieces
+	r := staff.Roles[rk]
+	// a uniform from before 2.2.38 (one list) becomes the uniform of the sex it was read from, so it isn't lost
+	if len(r.Pieces) > 0 && len(r.MalePieces) == 0 && len(r.FemalePieces) == 0 {
+		if r.PiecesMale {
+			r.MalePieces = r.Pieces
+		} else {
+			r.FemalePieces = r.Pieces
+		}
 	}
+	if male {
+		r.MalePieces = pieces
+	} else {
+		r.FemalePieces = pieces
+	}
+	r.Pieces, r.PiecesMale = nil, false
+	r.OutfitKey, r.OutfitMK, r.OutfitFrom = "", "", e.Name // the whole-look copy isn't used any more
 	var keys []string
 	for _, x := range staff.Employees {
-		if x.Status != "active" || !strings.EqualFold(x.Role, e.Role) || x.Key == key {
+		if x.Status != "active" || !strings.EqualFold(x.Role, e.Role) || x.Key == key || x.Outfit != "role" {
 			continue
 		}
-		x.Outfit = "role"
-		keys = append(keys, x.Key)
+		xm := npcSnapshot(x.Key).Male
+		if w := currentWorld(); w != nil {
+			if p, have := w.ped(npcSnapshot(x.Key).ID); have {
+				xm = p.Male
+			}
+		}
+		if xm == male {
+			keys = append(keys, x.Key)
+		}
 	}
 	saveStaffLocked()
 	staffMu.Unlock()
-	// (2.1.91) everyone else in the role puts it on, whatever their build (a man's piece on a woman, or the
-	// other way round, becomes the closest one that fits)
+	txPersist(n.ID, sex+" "+e.Role+" uniform")
 	for _, k2 := range keys {
 		go applyEmployeeOutfit(k2)
 	}
-	msg := fmt.Sprintf("%s's outfit is now the %s %s outfit (%d pieces).", e.Name, map[bool]string{true: "men's", false: "women's"}[n.Male], e.Role, len(pieces))
+	msg := fmt.Sprintf("%s's outfit is now the %s %s uniform (%d pieces). The other uniform is unchanged.", e.Name, sex, e.Role, len(pieces))
 	if len(keys) > 0 {
-		msg += fmt.Sprintf(" %d other %s(s) put it on.", len(keys), e.Role)
+		msg += fmt.Sprintf(" %d other %s %s(s) wearing the role's uniform put it on.", len(keys), sex, e.Role)
 	}
 	noticeInfo("", "Role outfit", msg)
 	return msg
@@ -1589,7 +1612,7 @@ func init() {
 					return false
 				}
 				r, have := staffRoleOf(e.Role)
-				return have && (r.OutfitKey != "" || len(r.Pieces) > 0)
+				return have && (len(r.MalePieces)+len(r.FemalePieces)+len(r.Pieces) > 0) // (2.2.41) a uniform as pieces
 			},
 			run: func(s *Snapshot, n NPC, _ map[string]string) string {
 				staffMu.Lock()
@@ -1966,9 +1989,8 @@ func staffAPI(mux *http.ServeMux) {
 			} else {
 				x.FemalePieces = nil
 			}
-			x.Pieces, x.PiecesMale = x.FemalePieces, false
-			if len(x.MalePieces) > 0 {
-				x.Pieces, x.PiecesMale = x.MalePieces, true
+			if len(x.Pieces) > 0 && x.PiecesMale == (in.Do == "clear_outfit_male") { // (2.2.41) the old one-list uniform of that sex too
+				x.Pieces = nil
 			}
 			saveStaffLocked()
 			staffMu.Unlock()
@@ -1986,9 +2008,9 @@ func staffAPI(mux *http.ServeMux) {
 		// managers keep their own look unless "managers too"
 		var keys []string
 		if in.Do == "apply_role" || in.Do == "apply_all" {
-			if len(x.Pieces) == 0 && (in.Do == "apply_all" || x.OutfitKey == "") {
+			if len(x.MalePieces)+len(x.FemalePieces)+len(x.Pieces) == 0 { // (2.2.41) pieces only
 				staffMu.Unlock()
-				fail(w, 400, "the role has no outfit yet: set it from someone wearing it")
+				fail(w, 400, "the role has no uniform yet: set it from someone wearing it")
 				return
 			}
 			for _, e := range staff.Employees {
@@ -1999,8 +2021,14 @@ func staffAPI(mux *http.ServeMux) {
 					continue
 				}
 				if in.Do == "apply_all" && !strings.EqualFold(e.Role, x.Name) {
-					// everyone else gets this role's outfit as a copy of their own (their role keeps its outfit)
-					e.Outfit, e.Pieces, e.PiecesM = "custom", append([]string(nil), x.Pieces...), x.PiecesMale
+					// everyone else gets this role's uniform for their sex as their own (their role keeps its
+					// outfit); (2.2.41) nobody gets the other sex's
+					em := npcSnapshot(e.Key).Male
+					pcs := rolePiecesFor(*x, em)
+					if len(pcs) == 0 {
+						continue
+					}
+					e.Outfit, e.Pieces, e.PiecesM = "custom", append([]string(nil), pcs...), em
 				} else {
 					e.Outfit = "role"
 				}
@@ -2327,6 +2355,10 @@ func setUniformState(key, msg string) {
 	case msg == "":
 		us.State, us.Tries = "applied", 0
 		staffDressed[key] = true
+	case strings.HasPrefix(msg, "deferred:"): // (2.2.41) not in the game: put on when they are
+		us.State = "deferred"
+	case strings.Contains(msg, "uniform is configured") || strings.Contains(msg, "capture it again"):
+		us.State = "not_configured"
 	case strings.Contains(msg, "face or hair"):
 		us.State = "incompatible"
 	case strings.Contains(msg, "no outfit") || strings.Contains(msg, "no custom outfit"):
@@ -2348,20 +2380,23 @@ func uniformStates() map[string]uniformState {
 	return out
 }
 
-// rolePiecesFor (2.2.38): the role's uniform for a man or a woman: their own if set, else the other one (made to
-// fit by CopyOutfit's matching), else the one set before 2.2.38.
+// rolePiecesFor (2.2.38; 2.2.41): the role's uniform for a man or a woman, and nothing else: never the other one.
+// A uniform saved before 2.2.38 as one list counts for the sex it was read from (PiecesMale).
 func rolePiecesFor(r StaffRole, male bool) []string {
-	if male && len(r.MalePieces) > 0 {
-		return r.MalePieces
-	}
-	if !male && len(r.FemalePieces) > 0 {
-		return r.FemalePieces
-	}
-	if len(r.MalePieces) > 0 {
-		return r.MalePieces
+	if male {
+		if len(r.MalePieces) > 0 {
+			return r.MalePieces
+		}
+		if len(r.Pieces) > 0 && r.PiecesMale && len(r.FemalePieces) == 0 {
+			return r.Pieces
+		}
+		return nil
 	}
 	if len(r.FemalePieces) > 0 {
 		return r.FemalePieces
 	}
-	return r.Pieces
+	if len(r.Pieces) > 0 && !r.PiecesMale && len(r.MalePieces) == 0 {
+		return r.Pieces
+	}
+	return nil
 }

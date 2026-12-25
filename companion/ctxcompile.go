@@ -277,7 +277,7 @@ var (
 	}
 	// (2.2.38) only truly situational ones (eligible = the situation is about them); ComeAlong / CalmDown /
 	// Surrender were on this list and so were offered on every line they were eligible for
-	alwaysWhenEligible = map[string]bool{"BizAgreed": true, "BizRefused": true}
+	alwaysWhenEligible = map[string]bool{"BizAgreed": true, "BizRefused": true, "BizEndTalk": true}
 )
 
 var actCamelRe = regexp.MustCompile(`([a-z])([A-Z])`)

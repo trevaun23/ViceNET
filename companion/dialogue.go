@@ -1341,11 +1341,22 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 			if i := strings.Index(said, "\""); i >= 0 {
 				said = said[i+1:]
 			}
-			switch {
-			case bizRefusalRe.MatchString(said):
+			// (2.2.41) the player's own words, deterministically: negotiating keeps it open; putting it off ends the talk
+			switch bizPlayerChoice(said) {
+			case "negotiate":
+				if ev.Life != nil {
+					ev.Life.mu.Lock()
+					ev.Life.Negotiating = true
+					ev.Life.mu.Unlock()
+				}
+				docWrite("action", n.Name+": you're haggling (\""+truncate(said, 60)+"\"): the decision stays open")
+			case "end":
+				action, params = "BizEndTalk", map[string]string{"_forced": "1"}
+				docWrite("action", n.Name+": you sent them off without an answer (\""+truncate(said, 60)+"\"), so BizEndTalk runs")
+			case "refuse":
 				action, params = "BizRefused", map[string]string{"_forced": "1"}
 				docWrite("action", n.Name+": you turned them down (\""+truncate(said, 60)+"\"), so BizRefused runs")
-			case bizAgreeRe.MatchString(said) && !gunNegRe.MatchString(said):
+			case "accept":
 				action, params = "BizAgreed", map[string]string{"_forced": "1"}
 				docWrite("action", n.Name+": you agreed (\""+truncate(said, 60)+"\"), so BizAgreed runs")
 			}
@@ -1382,6 +1393,12 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 		action, params = "", nil
 	}
 	if action != "" && !strings.EqualFold(action, "NONE") {
+		if strings.HasSuffix(action, "Hangout") || action == "CreateHangoutQuest" { // (2.2.41) the plan is what they said
+			if params == nil {
+				params = map[string]string{}
+			}
+			params["_line"] = speech
+		}
 		go func() {
 			// Act as the line starts, not before the NPC has spoken.
 			select {
@@ -2224,6 +2241,7 @@ func promptExtras(n NPC, speaker, target string) []string {
 	out = append(out, gameMoodNote(speaker)...)   // (2.1.95)
 	out = append(out, bizVisitorNote(speaker)...) // (2.1.95) a business visitor knows why they're here
 	out = append(out, questPersonNote(n)...)      // (2.2.6) a quest they're part of (giver, someone to convince...)
+	out = append(out, hangoutNote(n)...)          // (2.2.41) an outing they're on, or a plan they suggested
 	out = append(out, assistAskNote(n)...)        // (2.2.38) their ask for help, waiting on the answer
 	out = append(out, onDutyNote(n)...)           // (2.2.10) on duty: the job shapes everything; their work outfit
 	out = append(out, placeInfoNote(n)...)        // (2.2.11) what the player wrote about the place they're at

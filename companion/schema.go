@@ -361,6 +361,9 @@ func dispatchEvent(e Event) {
 	b, _ := json.Marshal(map[string]any{"type": e.Type, "originator": e.Originator, "target": e.Target, "text": e.Text, "source": e.Source})
 	docWrite("event", string(b))
 	go memoryObserve(e)
+	if e.Type == "player_bought" {
+		go notePurchase(e) // (2.2.41) a hangout's refreshments: the game's own purchase
+	}
 	go relationsFromEvent(e)
 	go fireTriggers(e)
 }

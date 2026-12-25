@@ -64,18 +64,18 @@ func blockByType(t string) (questBlock, bool) {
 	return questBlock{}, false
 }
 
-// checkBlocks: 2 or 3 known steps the game can check, each with what it needs before it.
+// checkBlocks: 1 to 5 known steps the game can check (2.2.41: was 2 or 3), each with what it needs before it.
 func checkBlocks(blocks []string) error {
-	if len(blocks) < 2 || len(blocks) > 3 {
-		return fmt.Errorf("pick 2 or 3 parts")
+	if len(blocks) < 1 || len(blocks) > 5 {
+		return fmt.Errorf("pick 1 to 5 parts")
 	}
 	return checkBlockOrder(blocks)
 }
 
-// checkTemplateBlocks (2.2.36): a template's steps: 2 to 5 (the visit templates have five).
+// checkTemplateBlocks (2.2.36): a template's steps: 1 to 5 (2.2.41; the visit templates have five).
 func checkTemplateBlocks(blocks []string) error {
-	if len(blocks) < 2 || len(blocks) > 5 {
-		return fmt.Errorf("a template has 2 to 5 parts")
+	if len(blocks) < 1 || len(blocks) > 5 {
+		return fmt.Errorf("a template has 1 to 5 parts")
 	}
 	return checkBlockOrder(blocks)
 }
@@ -262,4 +262,4 @@ func (sh *intelShape) check(out string) error {
 }
 
 // casualQuestRule (2.2.39): what a companion's small thing is.
-const casualQuestRule = "THIS ONE IS SMALL AND CASUAL: the giver is the player's companion, with him right now, asking for something small they can do together today (help with something nearby, go somewhere with them, talk to someone, settle something). No long trip is needed (places can be close), 1 to 3 steps, a few game hours. The giver may be in the steps, but NEVER on the receiving end: no step hands them a thing (DeliverItem), money (TransferMoney) or a car (DeliverVehicle), and none takes them away from the player (EscortNPC, TransportNPC, RecruitNPC). reward_usd can be 0 (a companion asking a favour).\n"
+const casualQuestRule = "THIS ONE IS SMALL AND CASUAL: the giver is the player's companion, with him right now, asking for something small they can do together today (help with something nearby, go somewhere with them, talk to someone, settle something). No long trip is needed (places can be close), 1 to 5 steps (only what it needs, never padded), a few game hours. The giver may be in the steps, but NEVER on the receiving end: no step hands them a thing (DeliverItem), money (TransferMoney) or a car (DeliverVehicle), and none takes them away from the player (EscortNPC, TransportNPC, RecruitNPC). reward_usd can be 0 (a companion asking a favour).\n"

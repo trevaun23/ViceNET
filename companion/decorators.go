@@ -331,6 +331,11 @@ func actorInfo(id string) map[string]any {
 	} else {
 		m["bizOpen"] = false
 	}
+	_, onHangout := activeHangoutOf(n.Key) // (2.2.41) the hangout actions
+	planOpen := latestPlan(n.Key) != nil
+	m["canHangout"] = hangoutOK(*n) && !onHangout
+	m["hangoutPlanOpen"] = planOpen
+	m["hangoutOpen"] = onHangout || planOpen
 	_, ipOpen := inPersonOffer(n.Key)
 	m["assistAskOpen"] = ipOpen                    // (2.2.38) AcceptAssistanceQuest / DeclineAssistanceQuest
 	m["askedForNumber"] = playerAskedForNumber(*n) // (2.0.61) ShareNumber
@@ -481,6 +486,9 @@ func init() {
 	boolDeco("can_attack_player", "(2.2.39) They may attack the player: not a companion, and not a friend (Friend or closer) who's in the player's contacts.", func(m map[string]any) bool { return jTruthy(m["canAttackPlayer"]) })
 	boolDeco("can_ask_player_for_help", "(2.2.38) They know the player well enough to ask him for help in person now (RequestAssistance): a contact, or a companion asking something small (Companion casual quests on); not asked lately.", func(m map[string]any) bool { return jTruthy(m["canAskHelp"]) })
 	boolDeco("assistance_ask_open", "(2.2.38) They asked the player for help in person and it waits on his answer (AcceptAssistanceQuest / DeclineAssistanceQuest).", func(m map[string]any) bool { return jTruthy(m["assistAskOpen"]) })
+	boolDeco("can_plan_hangout", "(2.2.41) Close enough to the player to plan an outing with him (a companion, or someone who likes him; an employee only with a real friendship) and not on one now (PlanHangout).", func(m map[string]any) bool { return jTruthy(m["canHangout"]) })
+	boolDeco("hangout_plan_open", "(2.2.41) They proposed an outing the player hasn't agreed to yet (CreateHangoutQuest / ModifyHangout).", func(m map[string]any) bool { return jTruthy(m["hangoutPlanOpen"]) })
+	boolDeco("hangout_open", "(2.2.41) Planning an outing with the player, or on one (InviteFriendToHangout / CancelHangout).", func(m map[string]any) bool { return jTruthy(m["hangoutOpen"]) })
 	boolDeco("business_visit_open", "(2.2.10) On a business visit to the player's place that hasn't been decided yet (BizAgreed / BizRefused).", func(m map[string]any) bool { return jTruthy(m["bizOpen"]) })
 	boolDeco("number_talk_ok", "(2.0.61) A real conversation with the player (3+ lines each way in the last 30 min) where numbers or plans came up, and they haven't attacked the player in the last 2 hours.", func(m map[string]any) bool { return jTruthy(m["numberTalkOK"]) })
 	boolDeco("asked_for_number", "(2.0.61) The player asked them for a phone number in the last 5 minutes.", func(m map[string]any) bool { return jTruthy(m["askedForNumber"]) })

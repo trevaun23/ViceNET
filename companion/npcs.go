@@ -110,24 +110,30 @@ type NPC struct {
 	// (2.2.38) the outfit set for them on the dashboard ("permanent"): put back on them after a respawn or a
 	// restart, companion or not; the last few changes (revisions) and the last outfit verified with their whole
 	// face and hair on (last known good)
-	PersonalClothes []string       `json:"personal_clothes,omitempty"`
-	LastGoodClothes []string       `json:"last_good_clothes,omitempty"`
-	OutfitRevs      []OutfitRev    `json:"outfit_revs,omitempty"`
-	DressBreaks     bool           `json:"dress_breaks_body,omitempty"` // (2.2.28) putting clothes on them takes part of their face or hair off: no automatic dressing
-	OrigClothes     []string       `json:"orig_clothes,omitempty"`      // (2.1.74) what they first had on, when ViceNet read it
-	OrigBody        []string       `json:"orig_body,omitempty"`         // (2.1.85) their own body items (face, head, hair, hands, skin) the first clean time they were read
-	FaceClash       []string       `json:"face_clash,omitempty"`        // (2.2.4) clothing kits the game won't keep on together with their own face and hair (8 hex)
-	SchedOverride   *SchedOverride `json:"sched_override,omitempty"`    // (2.2.2) their day on hold (a visit at home...), from the API
-	CompSince       time.Time      `json:"comp_since,omitempty"`        // (2.1.90) with the player since (game time)
-	CompSinceReal   time.Time      `json:"comp_since_real,omitempty"`
-	Together        []Line         `json:"together,omitempty"`    // (2.1.90) notable things that happened with the player around (game time)
-	OutfitDesc      string         `json:"outfit_desc,omitempty"` // (2.0.68) what that outfit is (garments and colours), from the Vision model
-	FirstVoice      string         `json:"first_voice,omitempty"` // (2.0.76) "engine|voice": the voice they were first heard in, kept from then on
-	OutfitDescAt    time.Time      `json:"outfit_desc_at,omitempty"`
-	LastPos         [3]float64     `json:"last_pos"`
-	MetAt           string         `json:"met_at,omitempty"`
-	Despawned       bool           `json:"despawned,omitempty"`
-	Respawns        int            `json:"respawns,omitempty"`
+	PersonalClothes []string    `json:"personal_clothes,omitempty"`
+	LastGoodClothes []string    `json:"last_good_clothes,omitempty"`
+	OutfitRevs      []OutfitRev `json:"outfit_revs,omitempty"`
+	DressBreaks     bool        `json:"dress_breaks_body,omitempty"` // (2.2.28) putting clothes on them takes part of their face or hair off: no automatic dressing
+	DressFails      []DressFail `json:"dress_fails,omitempty"`       // (2.2.41) the exact combinations that took part of their face or hair off
+	OrigClothes     []string    `json:"orig_clothes,omitempty"`      // (2.1.74) what they first had on, when ViceNet read it
+	OrigBody        []string    `json:"orig_body,omitempty"`         // (2.1.85) their own body items (face, head, hair, hands, skin) the first clean time they were read
+	// (2.2.41) their whole appearance (clothes and body, kit and state) and model the first time ViceNet read them,
+	// before it changed anything; never overwritten
+	OrigAppearance []string       `json:"orig_appearance,omitempty"`
+	OrigModel      string         `json:"orig_model,omitempty"`
+	OrigAt         time.Time      `json:"orig_at,omitempty"`
+	FaceClash      []string       `json:"face_clash,omitempty"`     // (2.2.4) clothing kits the game won't keep on together with their own face and hair (8 hex)
+	SchedOverride  *SchedOverride `json:"sched_override,omitempty"` // (2.2.2) their day on hold (a visit at home...), from the API
+	CompSince      time.Time      `json:"comp_since,omitempty"`     // (2.1.90) with the player since (game time)
+	CompSinceReal  time.Time      `json:"comp_since_real,omitempty"`
+	Together       []Line         `json:"together,omitempty"`    // (2.1.90) notable things that happened with the player around (game time)
+	OutfitDesc     string         `json:"outfit_desc,omitempty"` // (2.0.68) what that outfit is (garments and colours), from the Vision model
+	FirstVoice     string         `json:"first_voice,omitempty"` // (2.0.76) "engine|voice": the voice they were first heard in, kept from then on
+	OutfitDescAt   time.Time      `json:"outfit_desc_at,omitempty"`
+	LastPos        [3]float64     `json:"last_pos"`
+	MetAt          string         `json:"met_at,omitempty"`
+	Despawned      bool           `json:"despawned,omitempty"`
+	Respawns       int            `json:"respawns,omitempty"`
 	// 1.14: what kind of ped the game made them
 	ModelName string `json:"model_name,omitempty"` // the game's model name (from its 64-bit model key), e.g. a_m_m_aa_corporate_formal_mixed_high_00
 	PedType   string `json:"ped_type,omitempty"`

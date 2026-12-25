@@ -104,6 +104,7 @@ var conceptGroups = map[string][]string{
 	"contact":   {"number", "contact", "call me", "text me", "phone", "digits", "reach you", "hit me up"},
 	"friend":    {"friend", "bring", "introduce", "invite", "call over", "bring someone", "your homie", "your girl"},
 	"fun":       {"dance", "smoke", "party", "club", "drink", "shots", "beer", "hang out"},
+	"hangout":   {"hang out", "hangout", "outing", "plan something", "do something", "bored", "night out", "day out", "chill together", "beach day", "grab food", "what do you want to do", "let's do something"},
 	"animate":   {"hug", "kiss", "high five", "handshake", "shake hands", "dap"},
 	"go":        {"go over", "go see", "go talk", "go to", "head to", "walk over"},
 	"standup":   {"stand up", "get up", "on your feet"},

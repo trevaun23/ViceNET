@@ -168,6 +168,9 @@ var (
 )
 
 func clothFits(id string) string {
+	if r := clothRec(id); r != nil && r.Fits != "" { // (2.2.41) ViceNet's own catalogue
+		return r.Fits
+	}
 	fitsOnce.Do(func() {
 		fitsMap = map[string]string{}
 		p := filepath.Join(filepath.Dir(baseDir), "hotcofvie", "clothing_catalogue.tsv")
@@ -200,6 +203,9 @@ var (
 )
 
 func clothCodeName(id string) string {
+	if r := clothRec(id); r != nil && r.Name != "" { // (2.2.41) ViceNet's own catalogue, Hot-CofVIe or not
+		return strings.ToUpper(r.Name)
+	}
 	codeOnce.Do(func() {
 		codeMap = map[string]string{}
 		f, err := os.Open(filepath.Join(filepath.Dir(baseDir), "hotcofvie", "catalogue_names.tsv"))
@@ -236,30 +242,12 @@ func codeOnlyIDs() []string {
 	return out
 }
 
-// fitsSex: the piece can go on a man (male) or a woman. (2.1.74) First the internal name's MR (men's) or FR
-// (women's), the surest sign; then Hot-CofVIe's L/J fits; then words in the piece's name.
+// fitsSex: the piece can go on a man (male) or a woman. (2.2.41) From the rig only (clothrig.go): the internal
+// name's MR (male rig) or FR (female rig), or the game itself seen putting it on the other rig (verified unisex).
+// An unknown piece is never a yes, and words in its name never decide.
 func fitsSex(it clothingItem, male bool) bool {
-	if m := sexCode.FindStringSubmatch(clothCodeName(it.ID)); m != nil {
-		return (m[1] == "M") == male
-	}
-	if f := clothFits(it.ID); f != "" {
-		if male {
-			return strings.Contains(f, "J")
-		}
-		return strings.Contains(f, "L")
-	}
-	t := strings.ToLower(it.Name + " " + it.Style + " " + it.MenuName)
-	for _, w := range femaleWords {
-		if strings.Contains(t, w) {
-			return !male
-		}
-	}
-	for _, w := range maleWords {
-		if strings.Contains(t, w) {
-			return male
-		}
-	}
-	return true
+	ok, _ := rigFits(it.ID, male, nil)
+	return ok
 }
 
 // ---- matching a description to a piece
@@ -527,20 +515,31 @@ func clothSetModeX(pedID, mode string, add, rm []string, asyncRepair bool) ([]st
 		}
 		return strings.Join(l, ",")
 	}
+	// (2.2.41) one native outfit change at a time, for everyone: two changes running together could share or
+	// release each other's outfit collections (people lost their clothes when someone else was dressed)
+	clothNativeMu.Lock()
+	nativeOutfitNote(pedID, "sent", nil)
 	req, ch := newReq()
 	sendCmd("CLOTHSET", req, pedID, mode+j(add), j(rm))
 	b, err := awaitReply(req, ch, 25*time.Second)
+	clothNativeMu.Unlock()
 	if err != nil {
-		return nil, errors.New("the game didn't finish dressing them")
+		nativeOutfitNote(pedID, "native outfit task timed out", nil)
+		return nil, errors.New("native outfit task timed out (the game didn't finish dressing them)")
 	}
 	var r struct {
-		Ok  bool     `json:"ok"`
-		Why string   `json:"why"`
-		Bad []string `json:"bad"`
+		Ok      bool     `json:"ok"`
+		Why     string   `json:"why"`
+		Bad     []string `json:"bad"`
+		Coll    int64    `json:"coll"`
+		Orphans int      `json:"orphans"`
+		Held    int      `json:"held"`
+		Waited  int      `json:"waited_frames"`
 	}
 	if json.Unmarshal(b, &r) != nil {
 		return nil, errors.New("bad answer from the game")
 	}
+	nativeOutfitNote(pedID, map[bool]string{true: "done", false: "refused: " + r.Why}[r.Ok], map[string]any{"collection": r.Coll, "orphaned_tasks": r.Orphans, "collections_held": r.Held, "waited_frames": r.Waited})
 	if len(r.Bad) > 0 { // (2.1.88) items the game's outfit wouldn't take: they drop off whoever wore them
 		docWrite("outfits", fmt.Sprintf("%s: the game's outfit wouldn't take %d item(s): %v", npcName(pedID), len(r.Bad), r.Bad))
 	}
@@ -943,8 +942,11 @@ func respawnOwnLook(pedID string) error {
 				}
 			}
 		}
-		withNPC(n.Key, func(x *NPC) { x.KeptClothes = append([]string(nil), freshClothes...); x.DressBreaks = true })
-		docWrite("outfits", n.Name+": the fresh copy keeps the look the game made (hair, face and their first clothes): the outfit isn't put back on, it took part of their face or hair off")
+		// (2.2.41) what they should wear isn't overwritten with the fresh copy's first-look clothes, and they aren't
+		// marked "never dress again": Fix Face puts their clothes back on through the verified change after this
+		// (fixFaceFull), and a combination that breaks their face again is the one recorded
+		_ = freshClothes
+		docWrite("outfits", n.Name+": the fresh copy has their own face and hair as the game makes them; their clothes go back on through the verified change")
 	}
 	return nil
 }
@@ -1074,11 +1076,16 @@ func rememberOriginal(pedID string, pcs []clothPiece) {
 		return
 	}
 	ids := pieceItems(pcs)
+	first := false
 	withNPC(n.Key, func(x *NPC) {
 		if len(x.OrigClothes) == 0 {
 			x.OrigClothes = ids
+			first = true
 		}
 	})
+	if first { // (2.2.41) the game's own clothing on them: evidence of which rig each piece fits
+		noteRigEvidence(pedIsMale(pedID), ids)
+	}
 }
 
 // (2.2.38) Clothing slots: where a piece sits on the body. The slot names follow the game's own layers (shirt,
@@ -1274,25 +1281,39 @@ func takeOff(who, what string) (string, error) {
 
 // setPieces: they end up in exactly these pieces (the body's own kits stay).
 func setPieces(who string, want []string) error {
+	r := setPiecesR(who, want, "a set outfit")
+	if r.Status == "rejected" && r.Note == "nothing came off" {
+		return errors.New("nothing came off")
+	}
+	if r.Status == "" { // nothing to do: already wearing it
+		return nil
+	}
+	return outfitErr(r)
+}
+
+// setPiecesR (2.2.41): setPieces with the full verified result. Items are compared in full (kit and state): the
+// same piece in another colour or variant is a change; a kit with no state given matches any state of it.
+// Status "" means nothing needed changing.
+func setPiecesR(who string, want []string, op string) outfitResult {
 	pid := clothPedID(who)
 	items, err := listWorn(pid)
 	if err != nil {
-		return err
+		return outfitResult{Status: "unverified", Requested: op, Note: err.Error(), IdentityPreserved: true}
 	}
 	cur := wornPieces(items)
-	have := map[string]bool{}
+	haveKit := map[string]bool{}
+	haveFull := map[string]bool{}
 	for _, p := range cur {
-		have[p.ID] = true
+		haveKit[p.ID] = true
+		haveFull[normItem(p.Item)] = true
 	}
 	wantIDs := map[string]bool{}
 	var add, rm []string
 	for _, w := range want {
-		id := strings.ToUpper(w)
-		if len(id) == 16 {
-			id = id[8:]
-		}
+		id := kitOf(w)
 		wantIDs[id] = true
-		if !have[id] {
+		full := len(normItem(w)) == 16
+		if (full && !haveFull[normItem(w)]) || (!full && !haveKit[id]) {
 			add = append(add, w)
 		}
 	}
@@ -1314,80 +1335,198 @@ func setPieces(who string, want []string) error {
 		}
 	}
 	if len(add) == 0 && len(rm) == 0 {
-		return nil
+		return outfitResult{Status: "", Requested: op, IdentityPreserved: true, Actual: cur, ActualDesc: piecesText(cur)}
 	}
-	r := outfitTx(who, pid, "a set outfit", "", add, rm, nil, true) // (2.2.36) verified
-	if len(add) == 0 && r.Status == "rejected" {
-		return errors.New("nothing came off")
-	}
-	return outfitErr(r)
+	return outfitTx(who, pid, op, "", add, rm, nil, true) // (2.2.36) verified
 }
 
-func putOriginalBack(who string) error {
+// rememberOriginalAppearance (2.2.41): the immutable snapshot of their whole appearance, before ViceNet's first
+// change of their clothes (kept once, never overwritten).
+func rememberOriginalAppearance(pedID string, items []string) {
+	n := npcSnapshot(pedID)
+	if n.Key == "" || len(n.OrigAppearance) > 0 || len(items) == 0 {
+		return
+	}
+	mk := n.ModelKey
+	if w := currentWorld(); w != nil {
+		if p, ok := w.ped(pedID); ok && p.MK != "" {
+			mk = p.MK
+		}
+	}
+	all := make([]string, 0, len(items))
+	for _, it := range items {
+		all = append(all, normItem(it))
+	}
+	withNPC(n.Key, func(x *NPC) {
+		if len(x.OrigAppearance) == 0 {
+			x.OrigAppearance, x.OrigModel, x.OrigAt = all, mk, time.Now()
+		}
+	})
+}
+
+func putOriginalBack(who string) error { return outfitErr(restoreOutfit(who, "original")) }
+
+// restoreOutfit (2.2.41): four different things, kept apart:
+//
+//	original   their own clothes from before ViceNet changed anything (OrigClothes, exactly: kit and state)
+//	personal   the last verified permanent outfit of their own (PersonalClothes, else KeptClothes)
+//	uniform    their work uniform (an employee)
+//	temporary  what they wore before a temporary change (dressing for a place)
+//
+// Their identity is never touched. What's saved changes only after the restore is verified: their personal and kept
+// outfit become the original after "original" (so a stale saved outfit doesn't put the old change straight back).
+func restoreOutfit(who, which string) outfitResult {
 	pid := clothPedID(who)
 	n := npcSnapshot(pid)
-	if len(n.OrigClothes) == 0 {
-		docWrite("outfits", npcName(pid)+": their own clothes back: never read, nothing to put back")
-		return errors.New("their own clothes were never read (nothing to put back)")
+	var want []string
+	label := ""
+	switch which {
+	case "original":
+		want, label = n.OrigClothes, "their own original clothes"
+	case "personal":
+		want, label = firstList(n.PersonalClothes, n.LastGoodClothes, n.KeptClothes), "their last verified personal clothes"
+	case "uniform":
+		if _, ok := employeeOf(n.Key); !ok {
+			return outfitResult{Status: "rejected", Requested: "their work uniform", Note: "not an employee", IdentityPreserved: true}
+		}
+		if msg := applyEmployeeOutfitManual(n.Key); msg != "" {
+			return outfitResult{Status: map[bool]string{true: "deferred", false: "rejected"}[strings.HasPrefix(msg, "deferred:")], Requested: "their work uniform", Note: msg, IdentityPreserved: true}
+		}
+		return outfitResult{Status: "applied", Requested: "their work uniform", IdentityPreserved: true}
+	case "temporary":
+		envMu.Lock()
+		want = append([]string(nil), envPrev[n.Key]...)
+		envMu.Unlock()
+		label = "what they wore before the temporary change"
+	default:
+		return outfitResult{Status: "rejected", Note: "unknown restore: " + which, IdentityPreserved: true}
 	}
-	// (2.1.88) their own clothes become the outfit a companion keeps, before the change: 2.1.87 cleared the kept
-	// outfit after it instead, and the read after the change (or the keep check) could put the last look back
-	// over them ("their kept outfit is back on")
-	if n.Key != "" {
-		orig := append([]string(nil), n.OrigClothes...)
+	if len(want) == 0 {
+		docWrite("outfits", npcName(pid)+": "+label+": never recorded, nothing to put back")
+		return outfitResult{Status: "rejected", Requested: label, IdentityPreserved: true, Note: "Original clothing snapshot unavailable: " + label + " were never recorded"}
+	}
+	r := setPiecesR(who, want, label)
+	if r.Status == "" {
+		r.Status, r.Note = "applied", "already wearing them"
+	}
+	if (r.Status == "applied" || r.Status == "repaired") && n.Key != "" && which == "original" {
+		orig := append([]string(nil), want...)
 		withNPC(n.Key, func(x *NPC) {
 			if len(x.KeptClothes) > 0 {
 				x.KeptClothes = orig
 			}
+			if len(x.PersonalClothes) > 0 {
+				x.PersonalClothes = orig
+			}
+			x.LastGoodClothes = orig
 		})
+		txPersist(pid, "original clothes restored (personal and kept outfit updated)")
 	}
-	if err := setPieces(who, n.OrigClothes); err != nil {
-		docWrite("outfits", npcName(pid)+": their own clothes back: "+err.Error())
-		return err
+	if which == "temporary" && (r.Status == "applied" || r.Status == "repaired") {
+		envMu.Lock()
+		delete(envOn, n.Key)
+		delete(envPrev, n.Key)
+		envMu.Unlock()
 	}
-	docWrite("outfits", fmt.Sprintf("%s: their own clothes back on (%d pieces)", npcName(pid), len(n.OrigClothes)))
+	docWrite("outfits", fmt.Sprintf("%s: %s back on: %s", npcName(pid), label, outfitResultLine(r)))
+	return r
+}
+
+func firstList(ls ...[]string) []string {
+	for _, l := range ls {
+		if len(l) > 0 {
+			return l
+		}
+	}
 	return nil
 }
 
-func copyOutfit(who, from string) error {
-	items, err := listWorn(clothPedID(from))
+func copyOutfit(who, from string) error { return outfitErr(copyOutfitR(who, from, false)) }
+
+// copyOutfitR (2.2.41): their clothes (never their body: face, hair, skin) copied onto who. Exact by default.
+func copyOutfitR(who, from string, adapted bool) outfitResult {
+	src := clothPedID(from)
+	items, err := listWorn(src)
 	if err != nil {
-		return fmt.Errorf("%s: %v", npcName(from), err)
+		return outfitResult{Status: "unverified", Requested: "copy " + npcName(from) + "'s outfit", Note: npcName(from) + ": " + err.Error(), IdentityPreserved: true}
 	}
-	return copyPieces(who, pieceItems(wornPieces(items)), pedIsMale(clothPedID(from)))
+	srcMale := pedIsMale(src)
+	txSetSource(clothPedID(who), npcName(src), srcMale)
+	return copyPiecesR(who, pieceItems(wornPieces(items)), &srcMale, adapted, "copy "+npcName(src)+"'s outfit")
 }
 
-// copyPieces (2.1.91): put those pieces on them (CopyOutfit's matching, from a list: an employee role's outfit).
-func copyPieces(who string, pieces []string, _ bool) error {
-	// (2.1.74) only the pieces that fit them (men's for a man, women's for a woman)
-	male := pedIsMale(clothPedID(who))
-	// (2.1.76) a piece made for the other sex: the closest one that fits them (same kind, same colour)
-	var want []string
+// copyPieces (2.1.91; 2.2.41): put those pieces on them, exactly (an employee's uniform, a role's): srcMale is the
+// rig of the person they were captured from.
+func copyPieces(who string, pieces []string, srcMale bool) error {
+	return outfitErr(copyPiecesR(who, pieces, &srcMale, false, "a uniform"))
+}
+
+// copyPiecesR (2.2.41): Exact (the default): every piece as it is (kit and state, so colour and variant), only the
+// ones that fit their rig (clothrig.go: never by description; a piece not in the catalogue only with native evidence
+// for their rig, such as being read on a source of the same rig), nothing substituted; a piece that can't go on is
+// reported, and what they have on in its place stays on (never left without trousers because the source's skirt
+// was a female-rig piece on a man). Adapted (asked for explicitly): a piece made for the other rig becomes the
+// closest that fits (same kind, same colour), each substitution reported.
+func copyPiecesR(who string, pieces []string, srcRig *bool, adapted bool, op string) outfitResult {
+	pid := clothPedID(who)
+	male := pedIsMale(pid)
+	var want, rejectedNames, why, subs []string
+	var rejected []string
 	skip := map[string]bool{}
 	for _, it16 := range pieces {
-		id := strings.ToUpper(it16)
-		if len(id) == 16 {
-			id = id[8:]
-		}
-		p := clothPiece{ID: id, Item: it16}
-		it, ok := clothItemByID(p.ID)
-		if !ok {
+		k := kitOf(it16)
+		ok, reason := rigFits(k, male, srcRig)
+		if ok {
+			want = append(want, normItem(it16))
+			skip[k] = true
 			continue
 		}
-		if fitsSex(it, male) {
-			want = append(want, p.Item)
-			skip[it.ID] = true
-			continue
+		if adapted {
+			if it, have := clothItemByID(k); have {
+				if alt, ok2 := findCloth(it.Name+" "+it.Style, male, skip); ok2 && alt.Category == it.Category {
+					want = append(want, alt.ID)
+					skip[alt.ID] = true
+					subs = append(subs, clothingName(k)+" → "+clothingName(alt.ID))
+					continue
+				}
+			}
 		}
-		if alt, ok := findCloth(it.Name+" "+it.Style, male, skip); ok && alt.Category == it.Category {
-			want = append(want, alt.ID)
-			skip[alt.ID] = true
-		}
+		rejected = append(rejected, it16)
+		rejectedNames = append(rejectedNames, clothingName(k))
+		why = append(why, clothingName(k)+": "+reason)
 	}
 	if len(want) == 0 {
-		return errors.New("none of their pieces (or anything like them) fit " + map[bool]string{true: "a man", false: "a woman"}[male])
+		return outfitResult{Status: "rejected", Requested: op, Rejected: rejectedNames, IdentityPreserved: true,
+			Note: "none of the pieces fit a " + rigName(male) + " rig: " + strings.Join(why, "; ")}
 	}
-	return setPieces(who, want)
+	// what they wear where a refused piece would have gone stays on
+	if len(rejected) > 0 {
+		if items, err := listWorn(pid); err == nil {
+			for _, p := range wornPieces(items) {
+				for _, r := range rejected {
+					if pieceConflicts(kitOf(r), catOfKit(r), p.ID, p.Category) && indexOf(want, normItem(p.Item)) < 0 {
+						want = append(want, normItem(p.Item))
+					}
+				}
+			}
+		}
+	}
+	res := setPiecesR(who, want, op)
+	if res.Status == "" {
+		res.Status = "applied"
+		res.Note = "already wearing it"
+	}
+	if len(rejected) > 0 {
+		res.Rejected = append(res.Rejected, rejectedNames...)
+		res.Note = strings.TrimSpace(res.Note + " Not put on: " + strings.Join(why, "; ") + ".")
+		if res.Status == "applied" || res.Status == "repaired" {
+			res.Status = "partially_applied"
+		}
+	}
+	if len(subs) > 0 {
+		res.Note = strings.TrimSpace(res.Note + " Substituted (adapted copy): " + strings.Join(subs, "; ") + ".")
+	}
+	return res
 }
 
 func pedIsMale(pedID string) bool {
@@ -1454,7 +1593,7 @@ func companionPeds(s *Snapshot, r float64) []Ped {
 func outfitKeepTick(s *Snapshot) {
 	for _, p := range companionPeds(s, 40) {
 		n := npcSnapshot(p.ID)
-		if n.Key == "" || len(n.KeptClothes) == 0 || n.DressBreaks || keptFails[n.Key] >= 3 || time.Since(keptTry[n.Key]) < 2*time.Minute || changedRecently(p.ID, 90*time.Second) || clothIsBusy(p.ID) || outfitBusy(p.ID) {
+		if blocked, _ := dressBlocked(n, n.KeptClothes); n.Key == "" || len(n.KeptClothes) == 0 || blocked || keptFails[n.Key] >= 3 || time.Since(keptTry[n.Key]) < 2*time.Minute || changedRecently(p.ID, 90*time.Second) || clothIsBusy(p.ID) || outfitBusy(p.ID) {
 			continue
 		}
 		envMu.Lock()
@@ -1462,6 +1601,9 @@ func outfitKeepTick(s *Snapshot) {
 		envMu.Unlock()
 		if dressedFor != "" {
 			continue // dressed for the place right now
+		}
+		if e, ok := employeeByKey(n.Key); ok && inWorkOutfit(e, s) {
+			continue // (2.2.41) their work uniform is what they should have on now
 		}
 		items, err := listWorn(p.ID)
 		if err != nil {
@@ -1909,6 +2051,7 @@ func webOutfits(mux *http.ServeMux) {
 			// (2.2.38) permanent (default): kept and put back after a respawn or restart; temporary: only now;
 			// uniform: becomes their role's uniform
 			Persist string `json:"persist"`
+			Adapted bool   `json:"adapted"` // (2.2.41) copy: substitute what doesn't fit their rig (reported)
 		}
 		if readJSON(r, &in) != nil {
 			fail(w, 400, "bad request")
@@ -1955,15 +2098,25 @@ func webOutfits(mux *http.ServeMux) {
 			if err = outfitErr(res); err == nil {
 				got = strings.Join(res.Applied, ", ")
 			}
-		case "fixface": // (2.1.77) their face or hair went blank; (2.1.85) their own body put back exactly, and checked
-			err = fixFace(clothPedID(id))
-		case "original":
-			err = putOriginalBack(id)
+		case "fixface": // (2.1.77) their face or hair went blank; (2.2.41) their own identity, then the clothes they should have, verified
+			res := fixFaceFull(clothPedID(id))
+			outRes = &res
+			err = outfitErr(res)
+		case "original", "restore": // (2.2.41) restore: what = original | personal | uniform | temporary
+			res := restoreOutfit(id, firstNonEmpty(map[bool]string{true: "original"}[in.Op == "original"], in.What, "original"))
+			outRes = &res
+			err = outfitErr(res)
+		case "fixoutfit": // (2.2.41) their dressing failures forgotten, and the outfit they should have put on again
+			res := fixOutfit(id)
+			outRes = &res
+			err = outfitErr(res)
 		case "copy":
 			if clothPedID(in.From) == "" {
 				err = errors.New("nobody called " + in.From + " is around")
 			} else {
-				err = copyOutfit(id, in.From)
+				res := copyOutfitR(id, in.From, in.Adapted)
+				outRes = &res
+				err = outfitErr(res)
 			}
 		case "keep":
 			pid := clothPedID(id)
@@ -1973,7 +2126,7 @@ func webOutfits(mux *http.ServeMux) {
 				err = firstErr(e, errors.New("not a known person"))
 			} else {
 				ids := pieceItems(wornPieces(items))
-				withNPC(n.Key, func(x *NPC) { x.KeptClothes, x.PersonalClothes, x.DressBreaks = ids, ids, false }) // (2.2.28) you asked for it kept; (2.2.38) put back after a respawn too
+				withNPC(n.Key, func(x *NPC) { x.KeptClothes, x.PersonalClothes, x.DressBreaks = ids, ids, false; x.DressFails = nil }) // (2.2.28) you asked for it kept; (2.2.38) put back after a respawn too
 			}
 		case "forget":
 			if n := npcSnapshot(clothPedID(id)); n.Key != "" {
@@ -1993,7 +2146,7 @@ func webOutfits(mux *http.ServeMux) {
 		}
 		persistMsg := ""
 		switch in.Op {
-		case "wear", "off", "style", "outfit", "change", "copy", "original":
+		case "wear", "off", "style", "outfit", "change", "copy":
 			if id != "player" && clothPedID(id) != "" {
 				mode := firstNonEmpty(in.Persist, "permanent")
 				var act []clothPiece
@@ -2038,15 +2191,10 @@ func despawnPed(id string) {
 	}()
 }
 
-// markDressBreaks (2.2.28): dressing this person took part of their face or hair off: no automatic dressing for
-// them from now on (role outfit, kept outfit). The dashboard can still dress them by hand.
+// markDressBreaks (2.2.28; 2.2.41): their face or hair went after a change. (2.2.41) No character-wide "never
+// dress them again" any more: the exact combination is recorded by outfitTx (noteDressFail); this only logs.
 func markDressBreaks(pedID string) {
-	n := npcSnapshot(pedID)
-	if n.Key == "" || n.DressBreaks {
-		return
-	}
-	withNPC(n.Key, func(x *NPC) { x.DressBreaks = true })
-	docWrite("outfits", n.Name+": putting clothes on them takes part of their face or hair off: they won't be dressed automatically any more (role or kept outfit)")
+	docWrite("outfits", npcName(pedID)+": part of their face or hair went with a change (the combination is recorded; other clothes are still put on)")
 }
 
 // OutfitRev (2.2.38): one recorded outfit change of theirs.
@@ -2058,9 +2206,14 @@ type OutfitRev struct {
 	Desc   string    `json:"desc"`
 }
 
-// persistDashboardOutfit (2.2.38): after a dashboard change that really went on: permanent (the default) makes it
-// their outfit for good (kept on, put back after a respawn or restart); temporary leaves what's kept as it was;
-// uniform makes it their role's uniform (an employee). prevKept: their kept outfit before the change.
+// persistDashboardOutfit (2.2.38; 2.2.41): after a dashboard change that really went on, what it becomes:
+//
+//	permanent      their own clothes for good (personal and kept outfit: put back after a respawn or restart)
+//	temporary      only now: nothing saved
+//	uniform        their own work uniform (an employee: custom uniform); their personal clothes are unchanged
+//	role_uniform   their role's uniform for their sex (the other sex's unchanged); their personal clothes unchanged
+//
+// prevKept: their kept outfit before the change.
 func persistDashboardOutfit(who, mode, op string, prevKept []string, actual []clothPiece) string {
 	pid := clothPedID(who)
 	n := npcSnapshot(pid)
@@ -2074,6 +2227,9 @@ func persistDashboardOutfit(who, mode, op string, prevKept []string, actual []cl
 		}
 		actual = wornPieces(items)
 	}
+	if len(actual) == 0 { // (2.2.41) never an accidental empty outfit saved
+		return "nothing on them was read: nothing saved"
+	}
 	ids := pieceItems(actual)
 	rev := OutfitRev{Time: time.Now(), Mode: mode, Source: "dashboard " + op, Items: ids, Desc: piecesText(actual)}
 	msg := ""
@@ -2083,10 +2239,10 @@ func persistDashboardOutfit(who, mode, op string, prevKept []string, actual []cl
 	}
 	withNPC(n.Key, func(x *NPC) {
 		switch mode {
-		case "temporary":
-			x.KeptClothes = prevKept // nothing kept from it
-		default: // permanent, uniform
-			x.PersonalClothes, x.KeptClothes, x.DressBreaks = ids, ids, false
+		case "temporary", "uniform", "role_uniform":
+			x.KeptClothes = prevKept // their own clothes stay as they were
+		default: // permanent
+			x.PersonalClothes, x.KeptClothes = ids, ids
 		}
 		if good {
 			x.LastGoodClothes = ids
@@ -2096,16 +2252,34 @@ func persistDashboardOutfit(who, mode, op string, prevKept []string, actual []cl
 			x.OutfitRevs = x.OutfitRevs[len(x.OutfitRevs)-10:]
 		}
 	})
-	if mode == "uniform" {
+	txPersist(pid, mode)
+	switch mode {
+	case "uniform":
+		if _, ok := employeeOf(n.Key); ok {
+			male := pedIsMale(pid)
+			staffMu.Lock()
+			if x := staff.Employees[n.Key]; x != nil {
+				x.Outfit, x.Pieces, x.PiecesM = "custom", ids, male
+				saveStaffLocked()
+			}
+			staffMu.Unlock()
+			setUniformState(n.Key, "")
+			msg = "kept as " + n.Name + "'s own work uniform (their personal clothes are unchanged)"
+		} else {
+			msg = "not an employee: nothing saved as a uniform"
+		}
+	case "role_uniform":
 		if _, ok := employeeOf(n.Key); ok {
 			msg = setRoleOutfit(n.Key)
 		} else {
-			msg = "not an employee: kept as their own outfit instead"
+			msg = "not an employee: nothing saved as a uniform"
 		}
 	}
-	personalMu.Lock()
-	personalOn[n.Key] = pid // this body already wears it
-	personalMu.Unlock()
+	if mode == "permanent" || mode == "" {
+		personalMu.Lock()
+		personalOn[n.Key] = pid // this body already wears it (verified by the change)
+		personalMu.Unlock()
+	}
 	return msg
 }
 
@@ -2113,7 +2287,28 @@ var (
 	personalMu    sync.Mutex
 	personalOn    = map[string]string{} // key -> the body (ped id) their dashboard outfit was last put on / checked
 	personalFails = map[string]int{}
+	// (2.2.41) a try under way, and when it was last tried
+	personalTrying  = map[string]bool{}
+	personalLastTry = map[string]time.Time{}
 )
+
+// sameFullSet (2.2.41): the same items, kit and state.
+func sameFullSet(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	m := map[string]int{}
+	for _, x := range a {
+		m[normItem(x)]++
+	}
+	for _, x := range b {
+		if m[normItem(x)] == 0 {
+			return false
+		}
+		m[normItem(x)]--
+	}
+	return true
+}
 
 // personalOutfitTick (2.2.38): someone with an outfit set on the dashboard who's back in a new body (respawned,
 // or a new session) gets it put back on, once per body. Not companions (their kept outfit does it), not an
@@ -2124,11 +2319,11 @@ func personalOutfitTick(s *Snapshot) {
 			continue
 		}
 		n := npcSnapshot(p.ID)
-		if n.Key == "" || len(n.PersonalClothes) == 0 || n.DressBreaks || statusTagOf(p.ID) != "" {
+		if blocked, _ := dressBlocked(n, n.PersonalClothes); n.Key == "" || len(n.PersonalClothes) == 0 || blocked || statusTagOf(p.ID) != "" {
 			continue
 		}
 		personalMu.Lock()
-		done := personalOn[n.Key] == p.ID || personalFails[n.Key] >= 3
+		done := personalOn[n.Key] == p.ID || personalTrying[n.Key] || personalFails[n.Key] >= 3 || time.Since(personalLastTry[n.Key]) < 2*time.Minute
 		personalMu.Unlock()
 		if done || changedRecently(p.ID, 60*time.Second) || clothIsBusy(p.ID) || outfitBusy(p.ID) {
 			continue
@@ -2136,25 +2331,156 @@ func personalOutfitTick(s *Snapshot) {
 		if e, ok := employeeByKey(n.Key); ok && inWorkOutfit(e, s) {
 			continue
 		}
+		// (2.2.41) marked done only once it's verified on; a failed try is tried again later (at most 3 times)
 		personalMu.Lock()
-		personalOn[n.Key] = p.ID
+		personalTrying[n.Key] = true
+		personalLastTry[n.Key] = time.Now()
 		personalMu.Unlock()
 		go func(id, key, name string, want []string) {
+			defer func() { personalMu.Lock(); delete(personalTrying, key); personalMu.Unlock() }()
+			done := func() { personalMu.Lock(); personalOn[key] = id; personalMu.Unlock() }
 			items, err := listWorn(id)
 			if err != nil {
 				return
 			}
-			if sameSet(pieceItems(wornPieces(items)), want) {
+			if sameFullSet(pieceItems(wornPieces(items)), want) {
+				done() // already wearing it (kit and state)
 				return
 			}
-			if err := setPieces(id, want); err != nil {
+			if r := setPiecesR(id, want, "their own outfit back after a respawn"); r.Status != "" && r.Status != "applied" && r.Status != "repaired" {
 				personalMu.Lock()
 				personalFails[key]++
 				personalMu.Unlock()
-				docWrite("outfits", name+": their outfit from the dashboard couldn't go back on: "+err.Error())
+				docWrite("outfits", name+": their outfit from the dashboard didn't fully go back on ("+r.Status+"): "+outfitResultLine(r))
 				return
 			}
-			docWrite("outfits", name+": back in the outfit set for them on the dashboard")
+			done()
+			docWrite("outfits", name+": back in the outfit set for them on the dashboard (verified)")
 		}(p.ID, n.Key, n.Name, append([]string(nil), n.PersonalClothes...))
 	}
+}
+
+// ---------------------------------------------------------------- Fix Face, Fix Outfit (2.2.41)
+
+var fixFaceActive sync.Map // lock key -> true while Fix Face rebuilds them (automatic dressing keeps away)
+
+// desiredOutfit (2.2.41): the one outfit they should have on now, and why: a temporary outfit for the place they're
+// in, else their work uniform on duty, else their own permanent outfit, else their kept one (a companion), else
+// their original clothes.
+func desiredOutfit(n NPC) ([]string, string) {
+	envMu.Lock()
+	tmp := envOn[n.Key]
+	envMu.Unlock()
+	if tmp != "" {
+		return nil, "temporary (dressed for " + tmp + ")"
+	}
+	if e, ok := employeeByKey(n.Key); ok && inWorkOutfit(e, currentWorld()) {
+		switch {
+		case e.Outfit == "custom":
+			return e.Pieces, "work uniform (their own)"
+		case e.Outfit == "role":
+			if r, ok := staffRoleOf(e.Role); ok {
+				if p := rolePiecesFor(r, n.Male); len(p) > 0 {
+					return p, "work uniform (" + e.Role + ")"
+				}
+			}
+		}
+	}
+	if len(n.PersonalClothes) > 0 {
+		return n.PersonalClothes, "personal"
+	}
+	if len(n.KeptClothes) > 0 {
+		return n.KeptClothes, "kept"
+	}
+	return n.OrigClothes, "original"
+}
+
+// fixOutfit (2.2.41): their recorded dressing failures are forgotten and the outfit they should have on now goes on
+// through the verified pipeline.
+func fixOutfit(who string) outfitResult {
+	pid := clothPedID(who)
+	n := npcSnapshot(pid)
+	if n.Key != "" {
+		clearDressFails(n.Key)
+	}
+	want, why := desiredOutfit(n)
+	if strings.HasPrefix(why, "work uniform") {
+		return restoreOutfit(who, "uniform")
+	}
+	if len(want) == 0 {
+		return outfitResult{Status: "rejected", Requested: "fix their outfit", Note: "nothing recorded for them to wear (" + why + ")", IdentityPreserved: true}
+	}
+	r := setPiecesR(who, want, "fix their outfit ("+why+")")
+	if r.Status == "" {
+		r.Status, r.Note = "applied", "already wearing it"
+	}
+	return r
+}
+
+// fixFaceFull (2.2.41): Fix Face. Their own identity first (their own face, hair, skin and body, from their own
+// first reading or a fresh copy of themselves in their own first look: never anyone else's), checked, then the
+// clothes they should have on put back through the verified change. Success needs both. If those clothes take part
+// of their face or hair off again, the change rolls them back: their face stays, and that's reported, not success.
+// Their record (relationships, memories, job, companionship, weapons) stays theirs: only the body is replaced, and
+// only if the face can't be put back on the body they have.
+func fixFaceFull(pid string) outfitResult {
+	res := outfitResult{Requested: "fix their face", IdentityPreserved: true}
+	if pid == "" {
+		res.Status, res.Note = "rejected", "they aren't around"
+		return res
+	}
+	n := npcSnapshot(pid)
+	lkKey := outfitLockKey(pid)
+	fixFaceActive.Store(lkKey, true)
+	defer fixFaceActive.Delete(lkKey)
+	if n.Key != "" {
+		clearDressFails(n.Key)
+	}
+	// what they should be wearing (their saved outfit; else what they have on now)
+	intended, why := desiredOutfit(n)
+	if len(intended) == 0 {
+		if items, err := listWorn(pid); err == nil {
+			intended, why = pieceItems(wornPieces(items)), "what they had on"
+		}
+	}
+	lk := outfitLock(pid)
+	lk.Lock()
+	err := fixFace(pid)
+	lk.Unlock()
+	pid = livePid(n.Key, pid)
+	items, rerr := listWorn(pid)
+	if rerr != nil {
+		res.Status, res.Note = "unverified", "their face was worked on, but couldn't be read back: "+rerr.Error()
+		return res
+	}
+	if miss := bodyMissing(ownBody(pid), items); len(miss) > 0 {
+		res.Status, res.IdentityPreserved, res.Missing = "rejected", false, miss
+		res.Note = fmt.Sprintf("%d of their own items (face, hair…) still won't go back on", len(miss))
+		if err != nil {
+			res.Note += ": " + err.Error()
+		}
+		return res
+	}
+	if len(intended) == 0 {
+		res.Status, res.Note = "applied", "their own face and hair are back (nothing recorded for them to wear)"
+		res.Actual = wornPieces(items)
+		res.ActualDesc = piecesText(res.Actual)
+		return res
+	}
+	r := setPiecesR(pid, intended, "Fix Face: their clothes back on ("+why+")")
+	if r.Status == "" {
+		r.Status = "applied"
+		r.Actual = wornPieces(items)
+		r.ActualDesc = piecesText(r.Actual)
+	}
+	switch r.Status {
+	case "applied", "repaired":
+		r.Note = strings.TrimSpace("their own face and hair are back, and their clothes (" + why + ") are on. " + r.Note)
+	case "rolled_back":
+		r.Note = "their own face and hair are back, but their clothes (" + why + ") took part of them off again, so their face was kept and those clothes weren't left on: Fix Face didn't fully succeed. " + r.Note
+	default:
+		r.Note = "their own face and hair are back, but their clothes (" + why + ") didn't fully go back on: " + outfitResultLine(r) + ". " + r.Note
+	}
+	r.Requested = "fix their face"
+	return r
 }

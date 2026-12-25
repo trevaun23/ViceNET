@@ -132,6 +132,7 @@ type Quest struct {
 	NewPeople    []string                  `json:"newPeople,omitempty"`    // (2.2.11) people made for this job (ViceNet IDs)
 	Transactions []QuestTransaction        `json:"transactions,omitempty"` // (2.2.36) money and items that changed hands for it (quest_txn.go)
 	FollowUpOf   string                    `json:"followUpOf,omitempty"`   // (2.2.36) the quest this one follows from (a refusal's consequence)
+	Hangout      *HangoutInfo              `json:"hangout,omitempty"`      // (2.2.41) a hangout: no pay; relationship, needs and one shared experience
 
 	OfferDurationGameMinutes      int `json:"offerDurationGameMinutes,omitempty"`
 	CompletionDurationGameMinutes int `json:"completionDurationGameMinutes,omitempty"`
