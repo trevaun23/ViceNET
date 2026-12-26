@@ -278,7 +278,8 @@ func validateQuest(q *Quest) error {
 		// (2.2.26) nobody down or dead, no gang member and nobody with a grudge as the person a step sends you to
 		// (fighting someone is the exception: DefeatNPC, CompleteBrawl)
 		// (2.2.36) an encounter (a business visit) brings whoever came: a gang member doing the talking included
-		if o.Type != "DefeatNPC" && o.Type != "CompleteBrawl" && !encounterQuest(*q) {
+		// (2.2.56) a gang's own event (a meeting with a crew leader) has that gang's people in it
+		if o.Type != "DefeatNPC" && o.Type != "CompleteBrawl" && !encounterQuest(*q) && !strings.HasPrefix(q.Source, "world:gang") {
 			for _, k := range []string{"actorId", "otherId"} {
 				if vn := pStr(o, k); vn != "" {
 					if n, ok := personaByID(vn); ok {

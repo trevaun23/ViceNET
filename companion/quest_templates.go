@@ -201,10 +201,12 @@ type intelShape struct {
 	Blocks    []string
 	Seed      string
 	Hint      string
-	Encounter bool // (2.2.36) the giver comes to the player: started on arrival, no text offer
-	InPerson  bool // (2.2.38) asked face to face: offered without a text, answered in conversation
-	Casual    bool // (2.2.39) a companion's small thing: no travel minimum, short; they never receive anything in it
-	FollowUp  bool // (2.2.48) what comes of a business visit's decision: from the visitor (not a contact), taken on at once
+	Encounter bool   // (2.2.36) the giver comes to the player: started on arrival, no text offer
+	InPerson  bool   // (2.2.38) asked face to face: offered without a text, answered in conversation
+	Casual    bool   // (2.2.39) a companion's small thing: no travel minimum, short; they never receive anything in it
+	FollowUp  bool   // (2.2.48) what comes of a business visit's decision: from the visitor (not a contact), taken on at once
+	World     bool   // (2.2.56) a World Registry event: the giver can be an official (not a contact)
+	Source    string // (2.2.56) the quest's source ("world:gang" lets a gang's own people be in its steps)
 }
 
 func (sh *intelShape) promptText() string {

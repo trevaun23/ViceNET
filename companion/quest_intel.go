@@ -76,6 +76,15 @@ func runQuestIntel() {
 			continue
 		}
 		questIntelLast = time.Now()
+		// (2.2.56) now and then (Settings: world_event_chance) a political, government, property or gang event
+		if c.WorldRegistry && c.WorldEventChance > 0 && rand.Intn(100) < c.WorldEventChance {
+			if id, err := runWorldEvent("", ""); err == nil {
+				docWrite("quests", "IntelEngine world event offered: "+id)
+				continue
+			} else {
+				docWrite("quests", "IntelEngine world event: none this time ("+err.Error()+"): an ordinary job instead")
+			}
+		}
 		if id, err := intelQuest(""); err != nil {
 			docWrite("quests", "IntelEngine job: none this time ("+err.Error()+")")
 		} else {
@@ -139,7 +148,7 @@ func intelQuestShaped(giverKey string, sh *intelShape) (string, error) {
 			givers = append(givers, n)
 		}
 	}
-	if sh != nil && sh.FollowUp { // (2.2.48) the visitor you just dealt with: whoever they are
+	if sh != nil && (sh.FollowUp || sh.World) { // (2.2.48) the visitor you just dealt with; (2.2.56) an official: whoever they are
 		if n, ok := personaByKey(giverKey); ok && n.VNID != "" && !n.Deceased {
 			givers = append(givers, n)
 		}
@@ -222,7 +231,12 @@ func intelQuestShaped(giverKey string, sh *intelShape) (string, error) {
 				msgs = append(msgs, Msg{Role: "assistant", Content: out}, Msg{Role: "user", Content: "That job can't be used: " + err.Error() + ". Fix exactly that and answer the whole JSON again (same format), using only the people, places and steps listed."})
 				continue
 			}
-			c, err = createQuest(q, "intelengine")
+			src := "intelengine"
+			if sh != nil && sh.Source != "" {
+				src = sh.Source
+				q.Source = src // before it's checked (a gang's own event has its people in it)
+			}
+			c, err = createQuest(q, src)
 			if err == nil {
 				if sh != nil && sh.InPerson { // (2.2.38) said face to face, answered in conversation
 					c, err = offerQuestInPerson(c.ID, offer)
@@ -344,6 +358,11 @@ func parseIntelQuestX(out string, g NPC, casual bool) (*Quest, string, error) {
 	if err := intelMakePeople(q, j.NewPeople); err != nil {
 		return nil, "", err
 	}
+	// (2.2.56) "rec:<id>": a person from the World Registry, made a real person for the job
+	if err := worldResolveRecRefs(q); err != nil {
+		dropMissionPeople(q.NewPeople)
+		return nil, "", err
+	}
 	// (2.2.10) a step's words and its person must match ("Meet Kavya at Rico's" had Vanessa's ID)
 	if err := intelNamesMatch(q, g); err != nil {
 		dropMissionPeople(q.NewPeople)
@@ -429,6 +448,7 @@ func intelQuestPrompt(g NPC) string {
 		}
 		fmt.Fprintf(&b, "- %s: %s (%s%s)\n", p.n.VNID, p.n.Name, rel, extra)
 	}
+	b.WriteString(intelWorldSection(g)) // (2.2.56) the World Registry's real officials and organizations
 	if spots := intelPlacesText(g); spots != "" {
 		b.WriteString("\nPLACES: " + spots + "\n")
 	} else if spots := meetSpotsText(); spots != "" {

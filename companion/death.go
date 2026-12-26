@@ -45,6 +45,7 @@ func onPedDied(id string, byPlayer bool, x, y, z float64) {
 		setFollowing(id, false, false)
 	}
 	saveNPCStore()
+	go worldOnDeath(n.VNID, how) // (2.2.56) offices fall vacant, a leader's organization gets a successor
 	text := n.Name + " " + how
 	// the event, on ViceNet's bus
 	emitEvent("npc_death", map[string]any{"vn_id": n.VNID, "name": n.Name, "cause": how, "by_player": byPlayer, "place": place},

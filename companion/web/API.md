@@ -557,6 +557,34 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.56 added: the World Registry
+
+A mod names itself with the `X-ViceNet-Mod` header (or `"modId"` in the body). A call without one is the player's (the dashboard). PATCH changes are field-level overrides: only the fields given, and only fields the record has.
+
+**Properties:** `GET /api/v1/properties` (filters `ownerType`, `ownerId`, `propertyType`, `district`, `source`, `managedBy`, `q`), `GET /api/v1/properties/nearby?x=&y=&r=` (around the player by default), `GET|PATCH|DELETE /api/v1/properties/{propertyId}`, `POST /api/v1/properties`, `GET /api/v1/properties/{id}/owner`, `GET /api/v1/properties/{id}/occupants`, `POST /api/v1/properties/{id}/ownership` `{"ownerType","ownerId","managedBy","responsibleActorId","propertyManagerId","occupyingOrganizationId","influencingOrganizationIds","access"}`, `POST /api/v1/properties/{id}/occupants` `{"add":[],"remove":[]}`.
+
+**Organizations, gangs and crews:** `GET /api/v1/organizations?type=gang` (or any type), `GET|PATCH|DELETE /api/v1/organizations/{id}`, `POST /api/v1/organizations`, `GET /{id}/members`, `POST /{id}/members` `{"actorId","role"}`, `PATCH /{id}/members/{actorId}` `{"role"}`, `DELETE /{id}/members/{actorId}`, `GET /{id}/properties`, `GET /{id}/hierarchy`, `GET|POST /{id}/relationships` `{"targetOrganizationId","relationship","relationshipValue"}`, `GET /{id}/territories`, `GET /{id}/vehicle-profile`, `POST /{id}/leader` `{"leaderId"}`. Native gang mappings: an organization's `nativeGroupIds` (relationship groups) and `nativeModels` (ped models).
+
+**Government:** `GET|POST /api/v1/government/offices`, `GET|PATCH /api/v1/government/offices/{officeId}`, `POST /api/v1/government/offices/{officeId}/assign` `{"holderId"}`, `GET /api/v1/government/departments`.
+
+**Politics:** `GET|POST /api/v1/politics/parties`, `GET|PATCH /api/v1/politics/parties/{partyId}` (`stateChairId` sets the chair), `GET /api/v1/politics/parties/{partyId}/members`.
+
+**People:** `GET /api/v1/actors/{actorId}/affiliations` (also `/organizations`, `/organization-role`), `POST /api/v1/actors/{actorId}/affiliations` `{"organizationId","kind","role"}`, `DELETE /api/v1/actors/{actorId}/affiliations/{affiliationId}`, `GET /api/v1/actors/{actorId}/properties`, `GET /api/v1/actors/{actorId}/world`. Lightweight people: `GET|POST /api/v1/world/actors`, `GET|PATCH /api/v1/world/actors/{actorId}`, `POST /api/v1/world/actors/{actorId}/resolve` (the full character).
+
+**Territories:** `GET|POST /api/v1/territories`, `GET /api/v1/territories/nearby`, `GET|PATCH|DELETE /api/v1/territories/{territoryId}`.
+
+**Vehicle profiles:** `GET|POST /api/v1/vehicle-profiles`, `GET|PATCH /api/v1/vehicle-profiles/{profileId}` (models are checked against the game's vehicle list when used: `availableModels`).
+
+**World context:** `GET /api/v1/world/context?x=&y=&actor=&r=`, `GET /api/v1/world/context/nearby`: the property at the spot, its owner, managing organization and responsible official, property owners and political organizations around, territories, and the actor's memberships and offices.
+
+**Providers and overrides:** `GET|POST /api/v1/world/providers` `{"modId","provides":["government.offices",...],"priority","authoritative"}`, `DELETE /api/v1/world/providers/{modId}?purge=1`, `POST /api/v1/world/providers/{modId}/approve` `{"approved"}` (the player allows an authoritative provider), `GET|POST|DELETE /api/v1/world/overrides` (`{"modId","recordType","recordId","fields","priority","persistent"}`; DELETE takes `modId`, `recordType`, `recordId`), `POST /api/v1/world/authority` `{"key":"recordType:id" or a domain,"modId"}`, `GET /api/v1/world/conflicts`, `GET /api/v1/world/history`, `GET /api/v1/world/summary`.
+
+**World events:** `GET /api/v1/world/events`, `POST /api/v1/world/events` `{"template","giverId"}`.
+
+**Events on the bus:** `property.*`, `organization.*`, `government.*`, `politics.*`, `vehicle.*`, `world.*` (the full list is on the Triggers page).
+
+**Settings:** `world_registry`, `world_party_split`, `world_independent_share`, `world_event_chance`.
+
 ## What 2.2.55 added
 
 - `POST /api/fw/workplaces` `{"place":"...","station":"both|exterior|interior"}`: where that place's staff are stationed (only the station changes).

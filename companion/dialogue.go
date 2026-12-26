@@ -2284,6 +2284,7 @@ func promptExtras(n NPC, speaker, target string) []string {
 	out = append(out, aftershockNote(speaker)...)
 	out = append(out, bizVisitorNote(speaker)...) // (2.1.95) a business visitor knows why they're here
 	out = append(out, playerJobsNote(n)...)       // (2.2.54) the jobs the player is on, for the people with them
+	out = append(out, worldNotes(n, target)...)   // (2.2.56) the World Registry: who they are in it, and what they know when it's asked
 	out = append(out, questPersonNote(n)...)      // (2.2.6) a quest they're part of (giver, someone to convince...)
 	out = append(out, hangoutNote(n)...)          // (2.2.41) an outing they're on, or a plan they suggested
 	out = append(out, assistAskNote(n)...)        // (2.2.38) their ask for help, waiting on the answer
