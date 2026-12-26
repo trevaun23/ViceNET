@@ -1209,8 +1209,16 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 		speech = dialectPass(n, speaker, speech, tone)
 	}
 	speech = varyOpener(n, tameSpanish(n, tameFillers(n, speech)))
-	speech = stripSpokenNumber(n, speech, action)                 // (2.0.61) numbers only through the contact actions
-	speech = naturalizeUnknownReferences(speaker, target, speech) // (2.1.94) no names of people they don't know; (2.2.35) aware of who it's said to
+	speech = stripSpokenNumber(n, speech, action) // (2.0.61) numbers only through the contact actions
+	// (2.2.49) the name they give a friend they're calling (BringFriend / InviteFriendToHangout) is theirs to say:
+	// Debbie's "I'll call Tasha" came out as "I'll call that woman" (someone else in the game is called Tasha)
+	keepName := ""
+	if strings.EqualFold(action, "BringFriend") || strings.EqualFold(action, "InviteFriendToHangout") {
+		if f := strings.Fields(firstNonEmpty(params["name"], params["person"])); len(f) > 0 {
+			keepName = f[0]
+		}
+	}
+	speech = naturalizeKeeping(speaker, target, speech, keepName) // (2.1.94) no names of people they don't know; (2.2.35) aware of who it's said to
 	custNoteLine(speaker)                                         // (2.2.14) a walk-in customer's talk is still going
 	noteIntroExchange(speaker, target, speech)                    // (2.2.35) introductions between people who do not know each other
 	written := speech                                             // with every beat still in it

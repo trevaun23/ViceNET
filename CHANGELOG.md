@@ -1,5 +1,24 @@
 # ViceNet changelog
 
+## 2.2.49
+
+**Text box hotkey after Alt+Tab.** The hotkey stopped opening the text box after switching to another window and back, until Ctrl+Alt was pressed.
+- The cause: Windows never tells the game that Alt (or Ctrl) was released when you switch windows. 2.2.46 had started sending the plugin's own record of held keys, which then stayed "held" forever.
+- The plugin now sends what Windows says is held, as before 2.2.46. It also forgets its own record whenever the window in front changes.
+- A hotkey without modifiers opens the text box again whenever typing is allowed.
+
+**Text box editing taken out.** The 2.2.45–2.2.46 text box changes are reverted: Ctrl shortcuts, selecting, moving the cursor, and the inline cursor and [selection]. The talk box and the phone are back to typing at the end, as in 2.2.44.
+
+**Calling up a friend.**
+- **Someone new when you ask for it.** "A friend I've never met", "another girl like you" or "not Ricky" now always brings a new friend, never someone you've already met. Before, Debbie called Tanya and Tanya called Ricky.
+- **The name they give is kept.** When someone calls a friend by a name, they say that name, even if another person in the game shares it and they don't know them. Before, Debbie's "I'll call Tasha" came out as "I'll call that woman".
+- **Actions written as calls work.** Like `BringFriend(name="Tasha", who="…")`. They used to do nothing.
+- **When the description is copied.** If the model copies "for a new friend" as the description, the kind of friend is taken from what you asked for.
+- **Hangouts can bring someone new.** InviteFriendToHangout can now bring a friend you've never met:
+  - During an outing, they're made and come over.
+  - For a plan, they're made with the outing.
+  - Before, it failed with "you don't know anyone called that".
+
 ## 2.2.48
 
 **Business visitors park at the kerb.** Their car was placed a fixed 4.6–7.4 m from the middle of the road, which is still a lane on a wide road. ViceNet now asks the game for its own roadside point (the plugin's new `ROADSIDE` query) and parks there, facing along the road on that side. When no safe spot is found, they come on foot instead of their car being dropped at a random point, which was often in the road.

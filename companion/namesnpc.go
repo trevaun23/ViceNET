@@ -748,3 +748,15 @@ func strangerWords(n NPC) string {
 	}
 	return "the " + g + " in the " + first
 }
+
+// naturalizeKeeping (2.2.49): naturalizeUnknownReferences, leaving one first name as it is (a friend being called).
+func naturalizeKeeping(speaker, recipient, text, keep string) string {
+	keep = strings.Trim(strings.TrimSpace(keep), `"'.,`)
+	if len([]rune(keep)) < 2 {
+		return naturalizeUnknownReferences(speaker, recipient, text)
+	}
+	re := regexp.MustCompile(`\b` + regexp.QuoteMeta(keep) + `\b`)
+	const tok = "\x01KEEPNAME\x01"
+	out := naturalizeUnknownReferences(speaker, recipient, re.ReplaceAllString(text, tok))
+	return strings.ReplaceAll(out, tok, keep)
+}

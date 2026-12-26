@@ -557,6 +557,12 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.49 added
+
+- Key events (plugin → ViceNet): `shift`, `ctrl` and `alt` are what Windows reports as held again (as before 2.2.46).
+- ACTION lines may also be written as a call: `ACTION: Name(key="value", ...)`.
+- InviteFriendToHangout: `person` may be a new friend's first name; they're made.
+
 ## What 2.2.48 added
 
 - Plugin command `ROADSIDE <req> <x,y,z>` → `{"t":"roadside","req":..,"ok":..,"x":..,"y":..,"z":..}`: the game's point at the side of the road (GET_POSITION_BY_SIDE_OF_ROAD).

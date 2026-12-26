@@ -316,7 +316,7 @@ func phoneViewLocked(now time.Time) string {
 		if typing && phoneScroll == 0 {
 			items = append(items, pvItem("t", "", ""))
 		}
-		items = append(items, pvItem("i", phoneShown(), "Text message"))
+		items = append(items, pvItem("i", string(phoneTyped), "Text message"))
 		if mentionOn && grp != nil {
 			for i, k := range grp.Members {
 				items = append(items, pvItem(map[bool]string{true: "@!", false: "@"}[i == mentionIdx], hrtName(k)))

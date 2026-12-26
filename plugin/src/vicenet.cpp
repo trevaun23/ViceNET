@@ -28,7 +28,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.2.48"
+#define VN_VERSION "2.2.49"
 
 namespace {
 
@@ -307,7 +307,7 @@ Vector3 parseXYZ(const char* s) {
 constexpr int CF_ALWAYS_FIGHT = 7, CF_ALWAYS_FLEE = 8, CF_FIGHT_ARMED_UNARMED = 23, CF_NO_FLEE_FROM_COMBAT = 43;
 
 // ---------------------------------------------------------------- keyboard (window thread -> fiber)
-struct KeyEv { uint16_t vk; uint8_t down; uint8_t mods; uint32_t ch; };  // mods (2.2.46): 1 shift, 2 ctrl, 4 alt, as the handler saw them
+struct KeyEv { uint16_t vk; uint8_t down; uint8_t pad; uint32_t ch; };
 KeyEv g_keys[256];
 volatile uint32_t g_keyHead, g_keyTail;  // head: handler writes; tail: fiber reads
 volatile bool g_capture;                  // companion says: forward every key, block the game's
@@ -358,10 +358,7 @@ void OnKeyboard(DWORD key, WORD, BYTE scanCode, BOOL, BOOL isWithAlt, BOOL wasDo
     uint32_t h = __atomic_load_n(&g_keyHead, __ATOMIC_RELAXED);
     uint32_t t = __atomic_load_n(&g_keyTail, __ATOMIC_ACQUIRE);
     if (h - t >= 256) return;  // full
-    // (2.2.46) Shift/Ctrl/Alt with the key, as this handler saw them: forwardKeys read them with GetAsyncKeyState,
-    // which (see above) the game's input makes unreliable here, so Ctrl+C/V/A never reached the text box as Ctrl
-    uint8_t mods = uint8_t((g_shift ? 1 : 0) | (g_ctrl ? 2 : 0) | ((g_alt || isWithAlt) ? 4 : 0));
-    g_keys[h & 255] = KeyEv{uint16_t(key), uint8_t(down ? 1 : 0), mods, ch};
+    g_keys[h & 255] = KeyEv{uint16_t(key), uint8_t(down ? 1 : 0), 0, ch};
     __atomic_store_n(&g_keyHead, h + 1, __ATOMIC_RELEASE);
 }
 
@@ -11681,6 +11678,16 @@ void readPipe() {
 }
 
 void forwardKeys() {
+    // (2.2.49) Alt+Tab out and back: the game never gets the Alt (or Ctrl/Shift) key coming up, so the handler's
+    // modifiers stayed "held" until Ctrl+Alt was pressed again. Any change of the window in front clears them.
+    static int s_front = -1;
+    {
+        DWORD pid = 0;
+        void* fg = GetForegroundWindow();
+        if (fg) GetWindowThreadProcessId(fg, &pid);
+        int front = (pid == GetCurrentProcessId()) ? 1 : 0;
+        if (front != s_front) { g_shift = false; g_ctrl = false; g_alt = false; s_front = front; }
+    }
     uint32_t t = __atomic_load_n(&g_keyTail, __ATOMIC_RELAXED);
     uint32_t h = __atomic_load_n(&g_keyHead, __ATOMIC_ACQUIRE);
     for (; t != h; ++t) {
@@ -11688,8 +11695,8 @@ void forwardKeys() {
         if (g_pipe == INVALID_HANDLE_VALUE) continue;
         Out& o = g_out; o.reset();
         o.ch('{'); o.key("t"); o.str("key"); o.ki("vk", k.vk); o.kb("down", k.down);
-        o.kb("shift", (k.mods & 1) || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0); o.ki("ch", k.ch);
-        o.kb("ctrl", (k.mods & 2) || (GetAsyncKeyState(0x11) & 0x8000) != 0); o.kb("alt", (k.mods & 4) || (GetAsyncKeyState(0x12) & 0x8000) != 0); o.ch('}');
+        o.kb("shift", (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0); o.ki("ch", k.ch);
+        o.kb("ctrl", (GetAsyncKeyState(0x11) & 0x8000) != 0); o.kb("alt", (GetAsyncKeyState(0x12) & 0x8000) != 0); o.ch('}');
         sendLine();
     }
     __atomic_store_n(&g_keyTail, t, __ATOMIC_RELEASE);
