@@ -1268,7 +1268,7 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 	finishRest()                                                                       // (2.2.17) the rest of the reply, now the line is under way
 	keepThought(speaker, thought, speech, target)
 	if hasVibe && target == "player" && !combat {
-		go applyVibe(speaker, n, vibe) // (2.0.10) rapport moves for real
+		go applyVibe(speaker, n, vibeCounts(speaker, trigger, vibe)) // (2.0.10) rapport moves for real
 	}
 	if vol == "shout" {
 		go shoutHeard(speaker, target, speech)
@@ -1784,11 +1784,12 @@ func nextSpeakerT(lastSpeaker, lastTarget, line string, chain int, turn *SpeechT
 
 // ---------------------------------------------------------------- narration and reactions
 
-func narrate(e Event) {
+// narrate: one line about e. facts: what is known of it besides its text (narratorfacts.go).
+func narrate(e Event, facts string) {
 	s := currentWorld()
 	scene, _ := sceneDescription()
 	line, err := chatL("default", []Msg{{Role: "user", Content: renderPrompt("narration.tmpl", map[string]any{
-		"Setting": renderPrompt("setting.tmpl", nil), "World": worldContext(s), "Scene": scene, "Event": e.Text, "Events": eventLines(recentEvents("", 5)),
+		"Setting": renderPrompt("setting.tmpl", nil), "World": worldContext(s), "Scene": scene, "Event": e.Text + facts, "Events": eventLines(recentEvents("", 5)),
 	})}}, "Narrator")
 	if err != nil || strings.TrimSpace(line) == "" {
 		return
@@ -2241,7 +2242,8 @@ func promptExtras(n NPC, speaker, target string) []string {
 	if target == "player" {
 		out = append(out, introNote(speaker)...) // (2.2.15) an intro still owed: their answer starts with it
 	}
-	out = append(out, gameMoodNote(speaker)...)   // (2.1.95)
+	out = append(out, gameMoodNote(speaker)...) // (2.1.95)
+	out = append(out, aftershockNote(speaker)...)
 	out = append(out, bizVisitorNote(speaker)...) // (2.1.95) a business visitor knows why they're here
 	out = append(out, questPersonNote(n)...)      // (2.2.6) a quest they're part of (giver, someone to convince...)
 	out = append(out, hangoutNote(n)...)          // (2.2.41) an outing they're on, or a plan they suggested
