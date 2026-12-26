@@ -9,6 +9,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -785,34 +786,83 @@ var ownerKinds = []struct{ ownerType, occupation, wealth string }{
 }
 
 // propertyAt: the registry's property at a place (made the first time someone asks, with a deterministic owner).
-// near: within this many metres of x,y.
+//
+// (2.2.58) Matching, in order: the same place name at a compatible location (within 80 m); then, with no name
+// given, the nearest property within `near` whose height fits. A different named building nearby is never taken
+// for this one: two neighbouring buildings were one record because both were within the radius. Ties: the lower
+// ID.
 func propertyAt(x, y float64, name string, near float64) (WRProperty, bool) {
+	return propertyAtZ(x, y, 0, name, near)
+}
+
+func propertyAtZ(x, y, z float64, name string, near float64) (WRProperty, bool) {
 	worldEnsure()
 	wrMu.Lock()
 	defer wrMu.Unlock()
-	var best *WRProperty
-	bd := near
-	for _, p := range wr.Props {
-		if p.X == 0 && p.Y == 0 {
-			continue
-		}
-		d := wrDist(p.X, p.Y, x, y)
-		if d <= bd || (name != "" && strings.EqualFold(p.Place, name) && d < 150) {
-			best, bd = p, d
-		}
-	}
-	if best != nil {
+	if p := matchPropertyLocked(x, y, z, name, near); p != nil {
 		var e WRProperty
-		effectiveLocked("property", best.ID, &e)
+		effectiveLocked("property", p.ID, &e)
 		return e, true
 	}
 	if name == "" {
 		return WRProperty{}, false
 	}
 	p := newPropertyLocked(name, x, y)
+	if z != 0 {
+		p.Z = z
+	}
 	var e WRProperty
 	effectiveLocked("property", p.ID, &e)
 	return e, true
+}
+
+// propertyByID: one property as it is now (overrides applied).
+func propertyByID(id string) (WRProperty, bool) {
+	worldEnsure()
+	wrMu.Lock()
+	defer wrMu.Unlock()
+	var e WRProperty
+	ok := effectiveLocked("property", id, &e)
+	return e, ok
+}
+
+// matchPropertyLocked: the registered property this is (see propertyAt), or nil.
+func matchPropertyLocked(x, y, z float64, name string, near float64) *WRProperty {
+	ids := make([]string, 0, len(wr.Props))
+	for id := range wr.Props {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids) // deterministic: the lower ID wins a tie
+	heightOK := func(p *WRProperty) bool { return z == 0 || p.Z == 0 || math.Abs(p.Z-z) <= 8 }
+	if name != "" {
+		var best *WRProperty
+		bd := 80.0
+		for _, id := range ids {
+			p := wr.Props[id]
+			if !strings.EqualFold(p.Place, name) && !strings.EqualFold(p.Name, name) {
+				continue
+			}
+			if p.X == 0 && p.Y == 0 {
+				continue
+			}
+			if d := wrDist(p.X, p.Y, x, y); d < bd && heightOK(p) {
+				best, bd = p, d
+			}
+		}
+		return best // a named place: only a record of that name (nothing else nearby is it)
+	}
+	var best *WRProperty
+	bd := near
+	for _, id := range ids {
+		p := wr.Props[id]
+		if p.X == 0 && p.Y == 0 || !heightOK(p) {
+			continue
+		}
+		if d := wrDist(p.X, p.Y, x, y); d < bd {
+			best, bd = p, d
+		}
+	}
+	return best
 }
 
 // newPropertyLocked: a property for a place nobody registered: an owner from its kind and district (an investor
@@ -821,30 +871,37 @@ func newPropertyLocked(name string, x, y float64) *WRProperty {
 	id := wrNewIDLocked("prop")
 	district := districtAt(x, y)
 	typ := propertyTypeOf(name)
-	seed := chainSeed() + strings.ToLower(name) + fmt.Sprintf("%d,%d", int(x/40), int(y/40))
-	k := ownerKinds[int(seeded(seed, "ownerkind")%uint32(len(ownerKinds)))]
-	p := &WRProperty{ID: id, Name: name, Type: typ, OwnerType: k.ownerType, Access: "public", X: x, Y: y, District: district, Place: name,
-		Source: "procedural", Persistent: true, CreatedAt: wrNow()}
+	p := &WRProperty{ID: id, Name: name, Type: typ, Access: "public", X: x, Y: y, District: district, Place: name,
+		Source: "procedural", Persistent: true, CreatedAt: wrNow(), OwnershipSource: "procedural"}
 	if typ == "residence" {
 		p.Access = "private_residence"
 	}
+	proceduralOwnerLocked(p)
+	wr.Props[id] = p
+	saveWorldLocked()
+	go worldEvent("property.registered", map[string]any{"propertyId": id, "name": name, "ownerType": p.OwnerType, "source": "procedural"}, "")
+	return p
+}
+
+// proceduralOwnerLocked (2.2.58, from newPropertyLocked): the deterministic owner of a property by its name and
+// spot (the same each time for the same save).
+func proceduralOwnerLocked(p *WRProperty) {
+	seed := chainSeed() + strings.ToLower(p.Place) + fmt.Sprintf("%d,%d", int(p.X/40), int(p.Y/40))
+	k := ownerKinds[int(seeded(seed, "ownerkind")%uint32(len(ownerKinds)))]
+	p.OwnerType = k.ownerType
 	switch k.ownerType {
 	case "corporation", "business":
-		p.OwnerID = corporationForLocked(district, seed, k.ownerType)
+		p.OwnerID = corporationForLocked(p.District, seed, k.ownerType)
 	default:
 		// a portfolio: one in three properties of a district go to that district's investor
 		if seeded(seed, "portfolio")%3 == 0 {
-			p.OwnerID = districtInvestorLocked(district)
+			p.OwnerID = districtInvestorLocked(p.District)
 			p.OwnerType = "individual"
 		} else {
 			a := newLazyActorLocked("owner:"+seed, k.occupation, "", "", k.wealth)
 			p.OwnerID = a.ID
 		}
 	}
-	wr.Props[id] = p
-	saveWorldLocked()
-	go worldEvent("property.registered", map[string]any{"propertyId": id, "name": name, "ownerType": p.OwnerType, "source": "procedural"}, "")
-	return p
 }
 
 func propertyTypeOf(name string) string {

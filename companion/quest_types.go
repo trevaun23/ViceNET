@@ -54,6 +54,7 @@ type QuestLocation struct {
 	Z            float64 `json:"z,omitempty"`
 	Label        string  `json:"label,omitempty"` // what it's called on the phone and the map
 	Resolved     bool    `json:"resolved,omitempty"`
+	PropertyID   string  `json:"propertyId,omitempty"` // (2.2.58) the World Registry property it is
 }
 
 // QuestParticipant: a person in the quest, by their ViceNet ID (vn-0021).
@@ -128,11 +129,13 @@ type Quest struct {
 	Objectives   []*QuestObjective         `json:"objectives"`
 	Current      int                       `json:"currentObjective"`
 	Rewards      QuestReward               `json:"rewards"`
-	Source       string                    `json:"source,omitempty"`       // api | dashboard | intelengine | mod:<name>
-	NewPeople    []string                  `json:"newPeople,omitempty"`    // (2.2.11) people made for this job (ViceNet IDs)
-	Transactions []QuestTransaction        `json:"transactions,omitempty"` // (2.2.36) money and items that changed hands for it (quest_txn.go)
-	FollowUpOf   string                    `json:"followUpOf,omitempty"`   // (2.2.36) the quest this one follows from (a refusal's consequence)
-	Hangout      *HangoutInfo              `json:"hangout,omitempty"`      // (2.2.41) a hangout: no pay; relationship, needs and one shared experience
+	Source       string                    `json:"source,omitempty"`          // api | dashboard | intelengine | mod:<name>
+	NewPeople    []string                  `json:"newPeople,omitempty"`       // (2.2.11) people made for this job (ViceNet IDs)
+	Transactions []QuestTransaction        `json:"transactions,omitempty"`    // (2.2.36) money and items that changed hands for it (quest_txn.go)
+	FollowUpOf   string                    `json:"followUpOf,omitempty"`      // (2.2.36) the quest this one follows from (a refusal's consequence)
+	WorldCtx     *QuestWorldCtx            `json:"worldContext,omitempty"`    // (2.2.58) the World Registry records it's bound to
+	FollowUpID   string                    `json:"followUpQuestId,omitempty"` // (2.2.58) the job that came of this one
+	Hangout      *HangoutInfo              `json:"hangout,omitempty"`         // (2.2.41) a hangout: no pay; relationship, needs and one shared experience
 
 	OfferDurationGameMinutes      int `json:"offerDurationGameMinutes,omitempty"`
 	CompletionDurationGameMinutes int `json:"completionDurationGameMinutes,omitempty"`
@@ -162,4 +165,17 @@ type questSaved struct {
 	Quest
 	QuietCheckGame int64 `json:"quietCheckGameMinute,omitempty"`
 	QuietDone      bool  `json:"quietDone,omitempty"`
+}
+
+// QuestWorldCtx (2.2.58): references (not copies) to the World Registry records a job is about, its category, and
+// the outcome once it's over. A follow-up keeps its parent in FollowUpOf.
+type QuestWorldCtx struct {
+	Category        string   `json:"category,omitempty"`
+	PropertyIDs     []string `json:"propertyIds,omitempty"`
+	OrganizationIDs []string `json:"organizationIds,omitempty"`
+	ActorIDs        []string `json:"actorIds,omitempty"`
+	Outcome         string   `json:"outcome,omitempty"`
+	Agreement       string   `json:"agreement,omitempty"` // a deal agreed in it (e.g. "buy prop_00012 for $250000"), for its follow-up
+	AgreedPrice     int      `json:"agreedPrice,omitempty"`
+	AgreedUntil     string   `json:"agreedUntil,omitempty"`
 }

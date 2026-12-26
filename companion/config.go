@@ -315,6 +315,8 @@ type Config struct {
 	WorldPartySplit             int                 `json:"world_party_split"`              // (2.2.56) % of partisan office holders in the Republican Party (the rest Democratic)
 	WorldIndependentShare       int                 `json:"world_independent_share"`        // (2.2.56) % of partisan office holders who are independent
 	WorldEventChance            int                 `json:"world_event_chance"`             // (2.2.56) % of IntelEngine jobs that are a political, government, property or gang event
+	QuestFollowUpChance         int                 `json:"quest_followup_chance"`          // (2.2.58) % of meaningful finished jobs that lead to a related opportunity later
+	HangoutNewPeople            bool                `json:"hangout_new_people"`             // (2.2.58) a hangout may bring in someone new when nobody the organizer knows fits
 	CompanionStealth            bool                `json:"companion_stealth"`              // (2.2.31) party stealth: whispering, fewer lines, crouch-follow
 	CarFollowSupervisor         bool                `json:"car_follow_supervisor"`          // (2.2.31) FollowInCar driven by ViceNet.asi's supervisor (off: the old 6 s orders)
 	CarFollowTask               string              `json:"car_follow_task"`                // (2.2.31) coord (default) | follow | escort
@@ -747,6 +749,8 @@ func defaultConfig() *Config {
 		WorldPartySplit:               50,
 		WorldIndependentShare:         8,
 		WorldEventChance:              15,
+		QuestFollowUpChance:           25,
+		HangoutNewPeople:              true,
 		CompanionStealth:              true,
 		CarFollowSupervisor:           true,
 		CtxOptimize:                   true, CtxBudgetDefault: 2000, CtxBudgetSimple: 800, CtxBudgetAmbient: 1200, CtxBudgetTask: 3000, CtxBudgetComplex: 4500,

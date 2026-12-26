@@ -76,6 +76,13 @@ func runQuestIntel() {
 			continue
 		}
 		questIntelLast = time.Now()
+		// (2.2.58) a related opportunity a finished job made eligible comes first
+		if c.WorldRegistry {
+			if id, ok := runDueFollowUp(); ok {
+				docWrite("quests", "IntelEngine follow-up offered: "+id)
+				continue
+			}
+		}
 		// (2.2.56) now and then (Settings: world_event_chance) a political, government, property or gang event
 		if c.WorldRegistry && c.WorldEventChance > 0 && rand.Intn(100) < c.WorldEventChance {
 			if id, err := runWorldEvent("", ""); err == nil {
@@ -170,7 +177,11 @@ func intelQuestShaped(giverKey string, sh *intelShape) (string, error) {
 	} else {
 		g = givers[rand.Intn(len(givers))]
 	}
-	prompt := intelQuestPrompt(g) + sh.promptText()
+	var wc *worldCtx
+	if sh != nil {
+		wc = sh.WorldContext
+	}
+	prompt := intelQuestPromptCtx(g, wc) + sh.promptText()
 	msgs := []Msg{{Role: "user", Content: prompt}}
 	var lastErr error
 	for try := 0; try < 3; try++ {
@@ -183,6 +194,13 @@ func intelQuestShaped(giverKey string, sh *intelShape) (string, error) {
 		var offer string
 		if err == nil {
 			q, offer, err = parseIntelQuestX(out, g, casual)
+		}
+		if err == nil {
+			if err = sh.checkBound(q); err != nil { // (2.2.58) the records it was given are the ones it uses
+				dropMissionPeople(q.NewPeople)
+			} else {
+				sh.stamp(q)
+			}
 		}
 		if err == nil {
 			var c Quest
@@ -377,7 +395,10 @@ func parseIntelQuestX(out string, g NPC, casual bool) (*Quest, string, error) {
 }
 
 // intelQuestPrompt: who the giver is, the people and places that exist, and the steps the game can check.
-func intelQuestPrompt(g NPC) string {
+func intelQuestPrompt(g NPC) string { return intelQuestPromptCtx(g, nil) }
+
+// intelQuestPromptCtx (2.2.58): with what the job is about, for its WORLD RECORDS.
+func intelQuestPromptCtx(g NPC, wc *worldCtx) string {
 	r := getRelation(g.Key, "player")
 	var b strings.Builder
 	fmt.Fprintf(&b, "You write ONE job (a favour or paid work) that %s (ViceNet ID %s) texts %s, in Vice City (GTA VI). It has to be something that person would really need, and something %s can actually do with the steps below, nothing else.\n\n", g.Name, g.VNID, playerName(), playerName())
@@ -448,7 +469,7 @@ func intelQuestPrompt(g NPC) string {
 		}
 		fmt.Fprintf(&b, "- %s: %s (%s%s)\n", p.n.VNID, p.n.Name, rel, extra)
 	}
-	b.WriteString(intelWorldSection(g)) // (2.2.56) the World Registry's real officials and organizations
+	b.WriteString(intelWorldSection(g, wc)) // (2.2.56) the World Registry's real officials and organizations; (2.2.58) by what it's about
 	if spots := intelPlacesText(g); spots != "" {
 		b.WriteString("\nPLACES: " + spots + "\n")
 	} else if spots := meetSpotsText(); spots != "" {

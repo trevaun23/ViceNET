@@ -6,8 +6,8 @@ import (
 )
 
 func TestQuestTemplates(t *testing.T) {
-	if len(questTemplates) != 32 {
-		t.Fatalf("%d templates, want 32", len(questTemplates))
+	if len(questTemplates) != 40 { // (2.2.58) 32 + 8
+		t.Fatalf("%d templates, want 40", len(questTemplates))
 	}
 	seen := map[string]bool{}
 	for _, q := range questTemplates {

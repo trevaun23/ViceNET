@@ -200,8 +200,17 @@ func apiBizVisits(h func(string, func(http.ResponseWriter, *http.Request))) {
 	h("GET /api/v1/business/visit-log", func(w http.ResponseWriter, r *http.Request) {
 		type planView struct {
 			Place, Day, Time, Group, Purpose, Kind, Conseq, State string
+			// (2.2.58) the detail card: the scenario, who's coming (names and jobs), the building and organization,
+			// and the live lifecycle (stage, people and cars expected and made, outcomes, the blocker)
+			Scenario     string         `json:"Scenario,omitempty"`
+			Visitors     []string       `json:"Visitors,omitempty"`
+			Occupations  []string       `json:"Occupations,omitempty"`
+			Organization string         `json:"Organization,omitempty"`
+			Property     string         `json:"Property,omitempty"`
+			Live         map[string]any `json:"Live,omitempty"`
 		}
 		var plans []planView
+		var evs []*bizEvent
 		bizMu.Lock()
 		for _, p := range bizPlans {
 			st := "planned"
@@ -213,9 +222,39 @@ func apiBizVisits(h func(string, func(http.ResponseWriter, *http.Request))) {
 			case !p.Announced.IsZero():
 				st = "called"
 			}
-			plans = append(plans, planView{p.Place, p.Day, fmt.Sprintf("%02d:%02d", p.Hour, p.Min), p.Pick.Group, p.Pick.Purpose, p.Pick.Kind, p.Conseq, st})
+			v := planView{Place: p.Place, Day: p.Day, Time: fmt.Sprintf("%02d:%02d", p.Hour, p.Min), Group: p.Pick.Group, Purpose: p.Pick.Purpose, Kind: p.Pick.Kind, Conseq: p.Conseq, State: st, Scenario: p.Pick.Scenario}
+			evs = append(evs, p.Ev)
+			v.Property, v.Organization = p.Pick.PropertyID, p.Pick.OrgID
+			for _, k := range p.Pick.VisitorKeys {
+				v.Visitors = append(v.Visitors, k)
+			}
+			plans = append(plans, v)
 		}
 		bizMu.Unlock()
+		for i := range plans { // names and jobs, outside the lock
+			if evs[i] != nil {
+				plans[i].Live = bizView(evs[i], currentWorld())
+			}
+			for j, k := range plans[i].Visitors {
+				if n, ok := personaByKey(k); ok {
+					plans[i].Visitors[j] = n.Name
+					plans[i].Occupations = append(plans[i].Occupations, firstNonEmpty(currentRole(n), "-"))
+				}
+			}
+			if plans[i].Property != "" {
+				if pr, ok := propertyByID(plans[i].Property); ok {
+					plans[i].Property = pr.Name + " (" + pr.ID + ")"
+				}
+			}
+			if plans[i].Organization != "" {
+				worldEnsure()
+				wrMu.Lock()
+				if o := wr.Orgs[plans[i].Organization]; o != nil {
+					plans[i].Organization = o.Name
+				}
+				wrMu.Unlock()
+			}
+		}
 		loadStaff()
 		staffMu.Lock()
 		hist := append([]BizVisit(nil), staff.BizHistory...)
@@ -227,7 +266,44 @@ func apiBizVisits(h func(string, func(http.ResponseWriter, *http.Request))) {
 		for i, j := 0, len(cons)-1; i < j; i, j = i+1, j-1 {
 			cons[i], cons[j] = cons[j], cons[i]
 		}
-		ok(w, map[string]any{"plans": plans, "history": hist, "consequences": cons})
+		var places []string
+		for _, wp := range workplaces() {
+			places = append(places, wp.Name)
+		}
+		var scs []map[string]any
+		for _, sc := range bizScenarios {
+			scs = append(scs, map[string]any{"id": sc.ID, "name": sc.Name, "kind": sc.Kind})
+		}
+		ok(w, map[string]any{"plans": plans, "history": hist, "consequences": cons, "places": orEmptyStrs(places), "scenarios": scs, "kinds": bizKinds})
+	})
+	// (2.2.58) the dashboard's business visit tests: a scenario with real people, previewed or run; a visit called off
+	h("POST /api/v1/business/scenarios/preview", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Place, Scenario, VisitorID, OrganizationID string }
+		_ = readJSON(r, &in)
+		ok(w, bizScenarioPreview(in.Place, in.Scenario, in.VisitorID, in.OrganizationID))
+	})
+	h("POST /api/v1/business/scenarios", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Place, Scenario, VisitorID, OrganizationID string }
+		if readJSON(r, &in) != nil || in.Place == "" || in.Scenario == "" {
+			fail(w, 400, `{"place": "one of your workplaces", "scenario": "an id from /api/v1/business/visit-log scenarios", "visitorId": "optional", "organizationId": "optional"}`)
+			return
+		}
+		msg, err := startBizScenario(in.Place, in.Scenario, in.VisitorID, in.OrganizationID)
+		if err != nil {
+			fail(w, 409, err.Error())
+			return
+		}
+		ok(w, map[string]any{"result": msg})
+	})
+	h("POST /api/v1/business/visits/cancel", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Place string }
+		_ = readJSON(r, &in)
+		msg, err := cancelBizPlan(in.Place)
+		if err != nil {
+			fail(w, 409, err.Error())
+			return
+		}
+		ok(w, map[string]any{"result": msg})
 	})
 }
 

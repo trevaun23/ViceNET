@@ -84,6 +84,13 @@ func copyQuest(q *Quest) Quest {
 	}
 	c.History = append([]QuestHistoryEntry(nil), q.History...)
 	c.Participants = append([]QuestParticipant(nil), q.Participants...)
+	if q.WorldCtx != nil { // (2.2.58)
+		w := *q.WorldCtx
+		w.PropertyIDs = append([]string(nil), w.PropertyIDs...)
+		w.OrganizationIDs = append([]string(nil), w.OrganizationIDs...)
+		w.ActorIDs = append([]string(nil), w.ActorIDs...)
+		c.WorldCtx = &w
+	}
 	if q.Hangout != nil { // (2.2.41) its maps change while a copy is read
 		h := *q.Hangout
 		h.Participants = append([]string(nil), h.Participants...)

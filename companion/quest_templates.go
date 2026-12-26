@@ -149,6 +149,28 @@ var questTemplates = []questTemplate{
 	// (2.2.36) the two visit templates: the giver comes to you in person (no text first) and says why
 	{"business_protection_visit", "Protection visit", []string{"VisitPlayer", "SpeakToNPC", "MakeDecision", "EndVisit"}, "Someone speaking for a crew or faction comes to the player's business about a protection arrangement: the VisitPlayer purpose is the actual arrangement (what they'd do, what it costs). The player hears them out and decides (options: accept, refuse); then they leave.", true},
 	{"personal_assistance_visit", "A favour in person", []string{"VisitPlayer", "SpeakToNPC", "MakeDecision", "TransportNPC", "EndVisit"}, "Someone the player already knows comes to them because they need help (a ride somewhere, someone to come with them, a hand with a problem): the VisitPlayer purpose says exactly what. The player decides (options: help, can't now); if they help, they drive them there; then the visit ends.", true},
+	// (2.2.58) general jobs that bring in the people the giver really knows
+	{"personal_assistant", "Personal assistant", []string{"MeetNPC", "SpeakToNPC", "AcquireItem", "DeliverItem", "ReportBack"}, "The giver is busy and needs one errand run for them: meet them, hear exactly what's needed, pick the thing up from the person who has it, hand it to whoever it's for, and tell the giver it's done.", false},
+	{"afternoon_driver", "Afternoon driver", []string{"TransportNPC", "RemainInArea", "TransportNPC"}, "Someone needs a driver for the afternoon: take them to where they're going, wait while they're there, and take them on to the next place.", false},
+	{"event_preparation", "Event preparation", []string{"AcquireItem", "DeliverItem", "GoToLocation", "ReportBack"}, "Someone the giver knows is putting on an event: pick up the supplies (one thing a person can hand over) from the person who has them, deliver them to the organizer, go to the venue, and report back.", false},
+	{"friends_contact", "Meet a friend's contact", []string{"MeetNPC", "IntroduceNPCs", "SpeakToNPC"}, "The giver wants the player to meet someone they know (a real person from the list), introduce them to another person the player knows, and talk.", false},
+	{"business_referral", "Business referral", []string{"MeetNPC", "SpeakToNPC", "IntroduceNPCs", "ReportBack"}, "The giver is passing on a business contact: meet them, talk about what they need, introduce them to someone who can help (from the list), and tell the giver.", false},
+	{"help_with_move", "Help with a move", []string{"MeetNPC", "AcquireItem", "DeliverItem", "TransportNPC"}, "Someone the giver knows is moving: meet them, pick up the one box or bag they need carried (from the person who has it), drop it at the new place, and drive them there.", false},
+	{"receive_important_guest", "Receive an important guest", []string{"MeetNPC", "TransportNPC", "SpeakToNPC", "ReportBack"}, "An important guest of the giver's (an official, an executive, a property owner or a business associate from the list or WORLD RECORDS) is in town: meet them, drive them where they're going, talk with them, and report back.", false},
+	{"check_business_location", "Check a business location", []string{"GoToLocation", "RemainInArea", "ReportBack"}, "The giver has a stake in a business or property (one they're really connected to): go there, spend a while looking around the part open to the public, and tell them what you saw.", false},
+}
+
+// templateCategory (2.2.58): the Mission Maker's groups.
+var templateCategory = map[string]string{
+	"pickup_drop": "errands", "debt_collector": "money", "paid_tip": "information", "the_ride": "driving", "walk_them_in": "escort",
+	"peace_talk": "social", "matchmaker": "social", "word_on_the_street": "information", "car_return": "vehicles", "handle_with_care": "vehicles",
+	"test_drive": "vehicles", "left_in_the_trunk": "vehicles", "stakeout": "information", "stand_in": "social", "new_blood": "crew",
+	"middleman": "money", "cash_on_delivery": "money", "shopping_run": "errands", "gone_quiet": "social", "pick_a_side": "social",
+	"clear_them_out": "danger", "get_them_out": "danger", "hot_package": "danger", "bring_them_in": "crew", "errand": "errands",
+	"peace_offering": "social", "night_out": "driving", "the_witness": "information", "car_sale": "vehicles", "rent_day": "money",
+	"business_protection_visit": "visits", "personal_assistance_visit": "visits",
+	"personal_assistant": "professional", "afternoon_driver": "driving", "event_preparation": "errands", "friends_contact": "social",
+	"business_referral": "business", "help_with_move": "errands", "receive_important_guest": "professional", "check_business_location": "business",
 }
 
 func templateByID(id string) (questTemplate, bool) {
@@ -207,6 +229,15 @@ type intelShape struct {
 	FollowUp  bool   // (2.2.48) what comes of a business visit's decision: from the visitor (not a contact), taken on at once
 	World     bool   // (2.2.56) a World Registry event: the giver can be an official (not a contact)
 	Source    string // (2.2.56) the quest's source ("world:gang" lets a gang's own people be in its steps)
+	// (2.2.58) continuity: the template it's from, the World Registry records it must use (registry actor IDs or
+	// ViceNet IDs, property and organization IDs), the job it follows from, and the records given to IntelEngine
+	TemplateID           string
+	WorldContext         *worldCtx
+	BoundActorIDs        []string
+	BoundPropertyIDs     []string
+	BoundOrganizationIDs []string
+	ParentQuestID        string
+	AgreedPrice          int // a purchase: its TransferMoney is exactly this
 }
 
 func (sh *intelShape) promptText() string {
