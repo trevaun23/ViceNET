@@ -94,6 +94,13 @@ Every event has `originator`, `originator_name`, `target`, `target_name`, `text`
 | `fell` | Fell | Someone nearby fell. | none |
 | `fight` | Fight | A ped started fighting. | none |
 | `follower_changed` | Follower changed | An NPC started or stopped following the player. | `following` (bool): ; `bodyguard` (bool): |
+| `government.department_changed` | government.department changed | (2.2.56) World Registry: government: department changed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `government.office_created` | government.office created | (2.2.56) World Registry: government: office created. Administrative: no dialogue or memory comes of it by itself. | none |
+| `government.official_assigned` | government.official assigned | (2.2.56) World Registry: government: official assigned. Administrative: no dialogue or memory comes of it by itself. | none |
+| `government.official_removed` | government.official removed | (2.2.56) World Registry: government: official removed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `government.official_visit_completed` | government.official visit completed | (2.2.56) World Registry: government: official visit completed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `government.official_visit_started` | government.official visit started | (2.2.56) World Registry: government: official visit started. Administrative: no dialogue or memory comes of it by itself. | none |
+| `government.property_assigned` | government.property assigned | (2.2.56) World Registry: government: property assigned. Administrative: no dialogue or memory comes of it by itself. | none |
 | `gun_given` | Gun given | The player handed a companion a gun (the game's hand-over). | `gun` (string): the gun |
 | `gun_received` | Gun received | A companion handed the player a gun (the game's hand-over). | `gun` (string): the gun |
 | `gunfire` | Gunfire | Someone fired a gun. | none |
@@ -136,6 +143,26 @@ Every event has `originator`, `originator_name`, `target`, `target_name`, `text`
 | `npc_schedule_resumed` | Day goes on | Someone's day on hold ended; their usual day goes on. | `vn_id` (string): ; `key` (string): ; `why` (string): |
 | `npc_thoughts` | NPC thought | A thought generated for an NPC (trigger response). | `dialogue` (string): ; `speaker` (string): |
 | `omnisight` | Omnisight | The vision model described the screen. | `description` (string): |
+| `organization.alliance_ended` | organization.alliance ended | (2.2.56) World Registry: organization: alliance ended. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.alliance_formed` | organization.alliance formed | (2.2.56) World Registry: organization: alliance formed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.created` | organization.created | (2.2.56) World Registry: organization: created. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.event_completed` | organization.event completed | (2.2.56) World Registry: organization: event completed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.event_started` | organization.event started | (2.2.56) World Registry: organization: event started. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.leader_changed` | organization.leader changed | (2.2.56) World Registry: organization: leader changed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.leadership_vacant` | organization.leadership vacant | (2.2.56) World Registry: organization: leadership vacant. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.member_died` | organization.member died | (2.2.56) World Registry: organization: member died. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.member_identified` | organization.member identified | (2.2.56) World Registry: organization: member identified. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.member_joined` | organization.member joined | (2.2.56) World Registry: organization: member joined. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.member_left` | organization.member left | (2.2.56) World Registry: organization: member left. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.member_role_changed` | organization.member role changed | (2.2.56) World Registry: organization: member role changed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.native_detected` | organization.native detected | (2.2.56) World Registry: organization: native detected. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.property_acquired` | organization.property acquired | (2.2.56) World Registry: organization: property acquired. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.property_released` | organization.property released | (2.2.56) World Registry: organization: property released. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.registered` | organization.registered | (2.2.56) World Registry: organization: registered. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.relationship_changed` | organization.relationship changed | (2.2.56) World Registry: organization: relationship changed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.territory_contested` | organization.territory contested | (2.2.56) World Registry: organization: territory contested. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.territory_influence_changed` | organization.territory influence changed | (2.2.56) World Registry: organization: territory influence changed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `organization.territory_registered` | organization.territory registered | (2.2.56) World Registry: organization: territory registered. Administrative: no dialogue or memory comes of it by itself. | none |
 | `outfit_changed` | Changed outfit | Someone changed into a different outfit on purpose (ChangeOutfit) (2.1.8). | none |
 | `package_apply` | Package applied | A package (short-term behaviour) was given to an actor. | `actor` (string): ; `package_type` (string): |
 | `package_remove` | Package removed | A package was removed from an actor. | `actor` (string): ; `package_type` (string): |
@@ -153,6 +180,21 @@ Every event has `originator`, `originator_name`, `target`, `target_name`, `text`
 | `player_vehicle` | Player vehicle | The player got into or out of a vehicle. | none |
 | `player_weapon` | Player weapon | The player drew, put away or switched a weapon. | none |
 | `police_called` | Police called | Someone reported the player to the police (CallPolice), after the call went through. | none |
+| `politics.campaign_event_completed` | politics.campaign event completed | (2.2.56) World Registry: politics: campaign event completed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `politics.campaign_event_started` | politics.campaign event started | (2.2.56) World Registry: politics: campaign event started. Administrative: no dialogue or memory comes of it by itself. | none |
+| `politics.official_appointed` | politics.official appointed | (2.2.56) World Registry: politics: official appointed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `politics.party_leader_changed` | politics.party leader changed | (2.2.56) World Registry: politics: party leader changed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `politics.party_membership_changed` | politics.party membership changed | (2.2.56) World Registry: politics: party membership changed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `politics.party_registered` | politics.party registered | (2.2.56) World Registry: politics: party registered. Administrative: no dialogue or memory comes of it by itself. | none |
+| `politics.public_announcement` | politics.public announcement | (2.2.56) World Registry: politics: public announcement. Administrative: no dialogue or memory comes of it by itself. | none |
+| `property.classification_changed` | property.classification changed | (2.2.56) World Registry: property: classification changed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `property.external_override_applied` | property.external override applied | (2.2.56) World Registry: property: external override applied. Administrative: no dialogue or memory comes of it by itself. | none |
+| `property.external_override_removed` | property.external override removed | (2.2.56) World Registry: property: external override removed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `property.management_changed` | property.management changed | (2.2.56) World Registry: property: management changed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `property.occupant_added` | property.occupant added | (2.2.56) World Registry: property: occupant added. Administrative: no dialogue or memory comes of it by itself. | none |
+| `property.occupant_removed` | property.occupant removed | (2.2.56) World Registry: property: occupant removed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `property.owner_changed` | property.owner changed | (2.2.56) World Registry: property: owner changed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `property.registered` | property.registered | (2.2.56) World Registry: property: registered. Administrative: no dialogue or memory comes of it by itself. | none |
 | `quest_abandoned` | abandoned | (2.2.5) The player dropped a job. | `questId` (string): the quest; `questType` (string): its template or category; `questTitle` (string): its title; `objectiveId` (string): the step, where it's about one; `previousState` (string): ; `newState` (string): ; `reason` (string): ; `gameMinute` (number): the game clock, in minutes; `saveChain` (string): the save chain |
 | `quest_accepted` | accepted | (2.2.5) The player accepted a job. | `questId` (string): the quest; `questType` (string): its template or category; `questTitle` (string): its title; `objectiveId` (string): the step, where it's about one; `previousState` (string): ; `newState` (string): ; `reason` (string): ; `gameMinute` (number): the game clock, in minutes; `saveChain` (string): the save chain |
 | `quest_cancelled` | cancelled | (2.2.5) A quest was called off. | `questId` (string): the quest; `questType` (string): its template or category; `questTitle` (string): its title; `objectiveId` (string): the step, where it's about one; `previousState` (string): ; `newState` (string): ; `reason` (string): ; `gameMinute` (number): the game clock, in minutes; `saveChain` (string): the save chain |
@@ -186,6 +228,9 @@ Every event has `originator`, `originator_name`, `target`, `target_name`, `text`
 | `siren_passing` | Siren | A vehicle with its siren on is near. | none |
 | `started_running` | Started running | Someone nearby broke into a run. | none |
 | `syndicate` | Crime syndicate news | News from the Crime Syndicate mod (recruits, arrests, releases, losses, jobs back, morale, Rep, the Ops Log) (2.0.21; kind 2.1.58). | `news` (string): the news; `kind` (string): recruit, arrest, released, job_back, loss, morale, rep, ops_log, other |
+| `vehicle.official_profile_assigned` | vehicle.official profile assigned | (2.2.56) World Registry: vehicle: official profile assigned. Administrative: no dialogue or memory comes of it by itself. | none |
+| `vehicle.official_transport_arrived` | vehicle.official transport arrived | (2.2.56) World Registry: vehicle: official transport arrived. Administrative: no dialogue or memory comes of it by itself. | none |
+| `vehicle.official_transport_spawned` | vehicle.official transport spawned | (2.2.56) World Registry: vehicle: official transport spawned. Administrative: no dialogue or memory comes of it by itself. | none |
 | `vehicle_crash` | Crash | The player crashed their vehicle. | none |
 | `walked_inside` | Went inside | The player went into a building. | `place` (string): where |
 | `walked_outside` | Went outside | The player came out of a building. | none |
@@ -196,6 +241,11 @@ Every event has `originator`, `originator_name`, `target`, `target_name`, `text`
 | `weapon_threat` | Gun pointed | The player is pointing a gun at someone. | none |
 | `weather_change` | Weather change | The weather changed. | `from` (string): ; `to` (string): |
 | `went_swimming` | In the water | Someone nearby went into the water. | none |
+| `world.provider_registered` | world.provider registered | (2.2.56) World Registry: world: provider registered. Administrative: no dialogue or memory comes of it by itself. | none |
+| `world.provider_removed` | world.provider removed | (2.2.56) World Registry: world: provider removed. Administrative: no dialogue or memory comes of it by itself. | none |
+| `world.record_overridden` | world.record overridden | (2.2.56) World Registry: world: record overridden. Administrative: no dialogue or memory comes of it by itself. | none |
+| `world.record_restored` | world.record restored | (2.2.56) World Registry: world: record restored. Administrative: no dialogue or memory comes of it by itself. | none |
+| `world.record_updated` | world.record updated | (2.2.56) World Registry: world: record updated. Administrative: no dialogue or memory comes of it by itself. | none |
 
 ## Triggers that ship with ViceNet
 

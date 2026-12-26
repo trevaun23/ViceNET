@@ -104,6 +104,7 @@ func questEventData(q Quest, prev, reason string) map[string]any {
 
 // questEvent: a lifecycle event, from the giver, about the player.
 func questEvent(kind string, q Quest, prev, reason string) {
+	go worldQuestEvent(kind, q) // (2.2.56) a World Registry event's start and end
 	txt := questEventText(kind, q, reason)
 	emitEvent(kind, questEventData(q, prev, reason), q.GiverKey, "player", EmitOpts{Text: txt, Importance: 3, Source: "quests"})
 	publish("quest", q.GiverName, txt, map[string]any{"quest": q.ID, "kind": kind})

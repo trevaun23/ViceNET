@@ -1,5 +1,87 @@
 # ViceNet changelog
 
+## 2.2.56
+
+**The World Registry.** This is one persistent set of linked records, kept per save chain in `world_registry.json`:
+- who owns each property, who manages it, who's responsible for it, who lives or works in it, and who has influence there;
+- which organizations exist and who leads them;
+- who holds which office;
+- the two parties;
+- the game's own gangs and the player's crew, and where they have influence;
+- how organizations stand with each other;
+- official vehicle profiles.
+
+It's plain data: no AI call creates, assigns or looks anything up in it. Records are made deterministically, so the same save chain always gets the same people. Where they can be, they're made lazily: a property's owner the first time someone asks, a politician's full character only when they have to appear. Everything is on the external mod API and the new **World Registry** dashboard page.
+
+- **Properties.** The legal owner is kept separate from the department that manages a building, the official responsible for it, its property manager, its occupants, and any organization that uses or influences it.
+  - An official overseeing a building doesn't own it: Vice City Hall belongs to the Vice City Municipal Government, the Office of the Mayor uses it, and the Mayor is responsible for it.
+  - Government buildings come from the game's own places, and only clear cases are used: police and sheriff stations, fire stations, city halls, the federal courthouse, the state prison, Coast Guard and military sites, the U.S. National Mail Service, public libraries, community centres, and state and national parks. A town's government and a county's are named after the town or county the game gives; Vice Beach counts as its own city.
+  - Hospitals, schools and other places that could be public or private get no government owner.
+  - The player's businesses are the player's property, with the manager as property manager.
+  - Any other place gets an owner the first time someone asks who owns it: an individual, a family, a company in the district, or the district's big investor (who builds up a portfolio). It's the same owner for everyone, every time.
+  - Access (public, restricted, authorized personnel only, private residence) is context only: it never changes the game's trespassing.
+- **Organizations.** Governments, departments, parties, campaigns, corporations, institutions, gangs and crews all use one structure: leader, members and roles, parent organization, jurisdiction, wealth, vehicle profile.
+  - The institutions are fictional and configurable: the United States Federal Government, Senate and House, federal law enforcement; the Government of Leonida with the Governor's and Lieutenant Governor's offices, the State Senate and House, and eight departments; Vice City's municipal government with the Mayor's office, the City Council, the VCPD, planning, the housing authority and fire rescue.
+  - Departments get no building unless the game has a place for one.
+- **Offices.** There are 30 persistent positions, each with a static, fictional holder:
+  - two U.S. Senators with distinct seats, two U.S. Representatives, the Governor, the Lieutenant Governor, Vice City state senators and representatives, the Mayor, the Deputy Mayor, three council members and a county commissioner;
+  - both party chairs, the department directors, and two chiefs of staff.
+
+  There's one holder per office, and nobody holds two elected offices or an office and a directorship at once (a party post can go with an office). There are no elections, votes or budgets.
+- **Politics.** There are two parties, the Republican Party and the Democratic Party, plus independents. A partisan office holder's party comes from a configurable split (50/50 with 8% independent by default), seeded by the office, never by how someone looks, where they live or who they are.
+  - Department directors and staff have no party unless one is given.
+  - A party is never portrayed as anything: people act as who they are.
+  - Occupation, party, office and memberships are separate fields.
+- **People.** A lightweight record (name, occupation, office, party, wealth) is enough for others to know who the Governor is. It becomes a full ViceNet character only when they have to appear: a job needs them, the player meets them, or you click "Make the character".
+  - Their look comes from the game's own ped models by what they do: a formal corporate model or an old-money one for officials, office workers for aides, high-end private security, premium drivers. A gang member gets their gang's own models (`_ldr_` for leaders).
+  - The look is picked once and kept. No bio is written for it.
+- **Official vehicles.** Six profiles: government executive (the Albany Cavalcade XL first, other executive SUVs and luxury sedans), government standard, government security, municipal official, political campaign and government transport.
+  - Only models the game's own vehicle list has are used, in subdued colours, kept spotless or clean.
+  - An official's car is their own car on their record, so it's spawned and parked by ViceNet's existing safe car spawning, and painted with the existing car-colour tint.
+- **The game's gangs.** The registry has 13 of them, one for each of the game's own REL_GANG_ relationship groups, each with the gang ped models whose names carry its tag (where there are any; 4 of them have none). None are invented and none are duplicated: a mod registering one of them again is told to map to it instead.
+  - Someone is in a gang by their relationship group, their gang model, or an explicit membership, never by how they look.
+  - A gang with no leader on record gets a lightweight one when an event needs one. It's marked as made by ViceNet, never as the game's information.
+  - Territories come only from where ViceNet has seen a gang's people. A district two gangs show up in is marked contested. Territory is never ownership and never the game's hostility.
+  - Relationships between organizations (allied, rival, hostile and so on) are ViceNet's own records. The game's relationship groups are never changed by them.
+- **Leadership changes.** When an office holder dies, the office falls vacant. When an organization's leader dies, the senior living member takes over (by role, then by who joined first). If there's nobody to take over, the leadership is left vacant: no random new person is made. Members of the organization get a plain memory of the change, the history keeps the old record, and events go out.
+- **The player's crew** is an organization led by the player. Companions and employees are in it only when you add them on their NPC page; companion, employee and crew member stay separate things.
+
+**What people know.** This is by who they are, not everything for everyone, and only what was asked about goes into a prompt (a few short lines):
+- **Anyone,** when it comes up: the Governor, the Mayor, the parties and the publicly known officials, with their party. They're told that knowing the Governor's name isn't knowing the Governor.
+- **Who owns a building:** a government building's owner is public knowledge. A private one is known only to locals (they live or work within 300 m), the people who run it, and its owner. Anyone else says they don't know.
+- **Government staff:** their department and its head.
+- **Party members:** their party's chair.
+- **Gang members:** their gang, their role, its leader, its friends and rivals, and its places.
+- **Locals:** which gangs are around. They may have heard a rumour about who runs one.
+- **Police:** the publicly known gangs and their leaders.
+- Every name comes from a record, and the prompt says nobody else holds an office or leads a gang.
+
+**IntelEngine.** Its job prompt gets WORLD RECORDS: the main office holders, the giver's own organizations and their leaders, and the gangs around the giver's home. Someone listed there can be in a step as `rec:<id>`, and becomes the real person for it (made once). A made-up official is refused and has to be fixed.
+- There are 17 world events on the quest system: political, government, property and gang. An official's visit to your business and a department inspection are visits. Each step completes only on what really happens: a talk with a topic needs that topic, so a greeting doesn't count.
+- Rewards are usually contacts and goodwill, not cash.
+- 15% of IntelEngine's jobs are world events (you can change this), and each can be made on demand from the World Registry page.
+- Gang events are as often a sit-down or a memorial as trouble.
+
+**Mods.**
+- **Records.** A mod can create its own records. Its change to anyone else's record is a field-level override: only the fields it names, checked against the record's real fields and IDs, and kept with the original value and a revision. The order of precedence, lowest first:
+  - ViceNet's made-up defaults;
+  - ViceNet's core records;
+  - a mod's override, by its priority;
+  - a mod you made authoritative (for a record or a domain);
+  - your own change on the dashboard.
+
+  Removing a mod puts back what was underneath. Mods can register as providers of domains (government offices, party leadership, property ownership and so on); the registry keeps local records, and no mod is called during a conversation.
+- **Events.** 50 structured events go out on ViceNet's event bus for mods and triggers: property, organization, government, politics, vehicle and provider events. They're administrative: on their own they make no dialogue, memory or AI call.
+- **Decorators** for prompts and triggers: `property_owner`, `office_holder`, `party_of`, `organizations_of`, `is_public_official`, `gang_of`.
+
+**Dashboard.** The new **World Registry** page has tabs for properties, organizations, government, politics, gangs and crews, territories, people, vehicle profiles, external providers (their changes, conflicts, authoritative mods, Restore), and events and history. You can search everything, edit any record, add members, set leaders, assign offices and set relationships. Each record shows where it came from: the game, ViceNet, made up by ViceNet, you, or a mod. Your changes persist, and Restore undoes them. An NPC's page has a new **World** tab with their offices, party, organizations (add or end a membership) and property portfolio.
+
+**Not done yet:**
+- An official comes in their official car, but no driver or security escort is spawned with them. The vehicle profile records whether there should be one.
+- ViceNet doesn't keep homes for officials, so "a senator lives near here" isn't known.
+- The game's own hostility between its gangs isn't in the game data ViceNet has, so no gang relationships are imported; ViceNet's start empty.
+- A gang member made for an event is spawned with the gang's own model, and whether the game's gang relationship group keeps them calm at a friendly meeting hasn't been tested in game.
+
 ## 2.2.55
 
 **Workplaces take height into account.** Before, only how far across the ground someone was from the work spot counted. A spot two floors up or down, or one on another floor directly above, counted as "at work", and the activity spots they were sent to could be on any floor. Now there's a height range: by default anywhere within 8 m above or below the work spot (about two floors). You can set it on the Employees page, under Locations & ledger. Spots outside that range aren't used, activity spots on different floors are kept apart, and anyone who settles outside it is walked back.
