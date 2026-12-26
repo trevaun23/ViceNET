@@ -1,5 +1,22 @@
 # ViceNet changelog
 
+## 2.2.50
+
+**ViceNet's people react when you're attacked, and your friends fight for you.** Debbie, let go a minute earlier and walking to her car, stood through a nemesis ambush with no fear and no help. Three things held her:
+- ViceNet's walk to her car, re-sent every 2 s.
+- Her talk package.
+- The game's reactions, which had been switched off when she was calmed next to you. The plugin never gave ViceNet's own people their reactions back, even in danger.
+
+Now, whenever someone is fighting you (or one of your companions) within 90 m:
+- **People who are at least your friends** take on the nearest attacker, if they're within 45 m and on foot and aren't your companions (someone you just let go, a friend on an outing, a contact nearby).
+- **Everyone else ViceNet is handling** nearby is let go: talk packages and holds come off, and the game's own reactions take over, so they run, take cover or cower.
+- **ViceNet's own errands wait** for 45 s for those people (walking to their car, being brought to a mission step), so they don't pull them back into the line of fire.
+- **Calmed people get their reactions back.** The plugin now restores reactions to everyone it calmed next to you when there's danger, ViceNet's own people included.
+
+Companions keep their own fight handling. Business visit crews keep theirs.
+
+Two new settings, on by default, on the dashboard next to "Companions join your fights": **Your friends fight for you too** and **ViceNet's people react to danger**.
+
 ## 2.2.49
 
 **Text box hotkey after Alt+Tab.** The hotkey stopped opening the text box after switching to another window and back, until Ctrl+Alt was pressed.

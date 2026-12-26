@@ -557,6 +557,11 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.50 added
+
+- Plugin command `ACT react <id> <threat>`: ViceNet's holds on them go (event block, calm, keep-task, tasks on foot) so the game's reactions take over. Never a companion.
+- Config: `friends_defend` (default on), `bystanders_react` (default on); `defend_250` records that they were switched on once.
+
 ## What 2.2.49 added
 
 - Key events (plugin → ViceNet): `shift`, `ctrl` and `alt` are what Windows reports as held again (as before 2.2.46).

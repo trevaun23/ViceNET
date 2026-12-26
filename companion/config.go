@@ -225,6 +225,9 @@ type Config struct {
 	CompanionCombatNav            bool             `json:"companion_combat_nav"`        // (2.1.38) in a fight companions keep to the player's side
 	CombatLeashM                  int              `json:"combat_leash_m"`              // farther than this from the player in a fight: brought back
 	CombatCircle245               bool             `json:"combat_circle_245,omitempty"` // (2.2.45) the closer default circle applied once
+	FriendsDefend                 bool             `json:"friends_defend"`              // (2.2.50) people who are your friends (not companions) fight whoever attacks you
+	BystandersReact               bool             `json:"bystanders_react"`            // (2.2.50) ViceNet's people who aren't with you react to danger as the game would
+	Defend250                     bool             `json:"defend_250,omitempty"`        // (2.2.50) the two above switched on once
 	CombatBackM                   int              `json:"combat_back_m"`               // brought back to this distance, then they fight on
 	CopsTargetComps               bool             `json:"cops_target_companions"`      // (2.1.41) your enemies (the police too) fight your companions too
 	PartnerRels                   map[string]int64 `json:"partner_rels,omitempty"`      // (2.1.39) the story partner's relationship group per player model, learned in game
@@ -662,6 +665,9 @@ func defaultConfig() *Config {
 		CompanionCombatNav:            true,
 		CombatLeashM:                  6, // (2.2.45) a close circle (was 10)
 		CombatCircle245:               true,
+		FriendsDefend:                 true,
+		BystandersReact:               true,
+		Defend250:                     true,
 		CombatBackM:                   4,
 		CopsTargetComps:               true,
 		KeepPassengerSeat:             true,
@@ -1280,6 +1286,9 @@ func loadConfig(dir string) {
 	}
 	if c.CombatBackM <= 0 || c.CombatLeashM <= 0 { // (2.1.38) new settings
 		c.CombatBackM, c.CombatLeashM = 4, 6
+	}
+	if !c.Defend250 { // (2.2.50) new settings, on
+		c.FriendsDefend, c.BystandersReact, c.Defend250 = true, true, true
 	}
 	if !c.CombatCircle245 { // (2.2.45) the circle left at the old default (10 m) becomes the close one (6 m); a size you chose stays
 		if c.CombatLeashM == 10 {

@@ -28,7 +28,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.2.49"
+#define VN_VERSION "2.2.50"
 
 namespace {
 
@@ -3475,7 +3475,9 @@ void calmNear(const Entity& me, const Vector3& pc) {
         if (!e.valid()) continue;
         bool keep = g_calmNear && !armed && ENTITY::DOES_ENTITY_EXIST(e) && !PED::IS_PED_DEAD_OR_DYING(e, TRUE) &&
                     dist3(ENTITY::GET_ENTITY_COORDS(e, FALSE), pc) < (isOurs(e) ? 8.f : 6.f) && !PED::IS_PED_IN_COMBAT(e, Entity{});
-        if (!keep) { if (ENTITY::DOES_ENTITY_EXIST(e) && !isOurs(e) && !findComp(e)) PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(e, FALSE); e = Entity{}; }
+        // (2.2.50) ViceNet's own people too, when there's danger: Debbie, just let go, stood deaf through an ambush
+        // (calmed next to you, then never given her reactions back because she was "ours")
+        if (!keep) { if (ENTITY::DOES_ENTITY_EXIST(e) && (!isOurs(e) || armed) && !findComp(e)) PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(e, FALSE); e = Entity{}; }
     }
     if (!g_calmNear || armed) return;
     for (int i = 0; i < g_pedCount; ++i) {
@@ -5658,6 +5660,17 @@ void runAction(const char* name, const Entity& p, const Entity& target, const ch
             TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
             TASK::TASK_COMBAT_PED(p, t, 0, 16, 0, 0);
             PED::SET_PED_KEEP_TASK(p, TRUE);
+        }
+    } else if (sstarts(name, "react")) {
+        // (2.2.50) trouble near someone who isn't with you: ViceNet's holds on them go (a walk, a talk, being calmed)
+        // and the game's own reactions come back: they run, take cover or cower like anyone else would
+        if (findComp(p) || !ENTITY::DOES_ENTITY_EXIST(p) || PED::IS_PED_DEAD_OR_DYING(p, TRUE)) return;
+        evRelease(p, 0xFF);
+        for (auto& e : g_calmed) if (e == p) e = Entity{};
+        if (nativeOk(N_BLOCK_EVENTS)) PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p, FALSE);
+        PED::SET_PED_KEEP_TASK(p, FALSE);
+        if (!PED::IS_PED_IN_COMBAT(p, Entity{}) && !PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE)) {
+            TASK::CLEAR_PED_TASKS(p, FALSE, FALSE);  // nothing of ViceNet's left on them: the game's reactions take it from there
         }
     } else if (sstarts(name, "hands_up") || sstarts(name, "surrender")) {
         TASK::TASK_HANDS_UP(p, 10000, t, -1, 0);

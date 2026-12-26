@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-const version = "2.2.49"
+const version = "2.2.50"
 
 var (
 	baseDir string // ...\mods\ViceNet
@@ -95,9 +95,10 @@ func main() {
 	go offersLoop()
 	go staffSandboxLoop()
 	go sxLoadLoop()
-	go runProtection() // (2.2.39) friendly contact protection, fear and fight state
-	go runHangouts()   // (2.2.41) hangout surprises and friends' invitations
-	go func() {        // (2.2.39) memories written with their events, checked against them once loaded
+	go runProtection()  // (2.2.39) friendly contact protection, fear and fight state
+	go runHangouts()    // (2.2.41) hangout surprises and friends' invitations
+	go runThreatReact() // (2.2.50) ViceNet's people who aren't with you: the game's reactions when you're attacked, friends fight for you
+	go func() {         // (2.2.39) memories written with their events, checked against them once loaded
 		time.Sleep(20 * time.Second)
 		if n := recheckMemories(); n > 0 {
 			logf("memory attribution: %d memories contradicted their events and were set aside", n)

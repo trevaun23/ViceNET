@@ -255,6 +255,9 @@ func bringToStep(s *Snapshot, q Quest, o *QuestObjective, l *QuestLocation, who 
 		presLog(k, fmt.Sprintf("%s: %s isn't someone ViceNet keeps: can't be brought to %s", q.Title, who, l.Label))
 		return
 	}
+	if threatHolds(n.ID) { // (2.2.50) trouble near you: not walked anywhere now
+		return
+	}
 	if n.Deceased || n.Following || n.Guard {
 		return // dead, or a companion of yours (comes with you: never moved by a quest)
 	}
