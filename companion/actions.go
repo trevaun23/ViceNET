@@ -336,6 +336,9 @@ var actionDefs = []*ActionDef{
 			if _, _, ok := questHandover(n.VNID, "AcquireItem"); ok {
 				return true
 			}
+			if holdsBag(n) { // (2.2.45) the player's bag they hold: always theirs to give back (Kristen's had nothing else)
+				return true
+			}
 			return len(n.Items) > 0 && !inQuestStep(n.VNID)
 		},
 		run: func(s *Snapshot, n NPC, prm map[string]string) string {

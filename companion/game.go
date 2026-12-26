@@ -116,6 +116,7 @@ type Player struct {
 	Stealth  bool     `json:"stealth"` // sneaking (crouched)
 	Conv     bool     `json:"conv"`    // a scripted (story) conversation is playing
 	Vcol     bool     `json:"vcol"`    // the player's vehicle hit something
+	Chits    []CarHit `json:"chits"`   // what it hit in the last 3 s (carhits.go); nil = an older plugin
 	Vbo      bool     `json:"vbo"`     // burnout
 	Vroll    bool     `json:"vroll"`   // rolled over
 	Vfire    bool     `json:"vfire"`   // on fire
@@ -852,8 +853,11 @@ func handleGameLine(line []byte) {
 	case "infight_stopped": // (2.1.20) the game had a companion fighting you or another companion: stopped
 		var r struct {
 			ID string `json:"id"`
+			Ex bool   `json:"ex"`
 		}
-		if json.Unmarshal(line, &r) == nil {
+		if json.Unmarshal(line, &r) == nil && r.Ex {
+			logf("combat: %s, just let go, was set on you by the game: stopped, and they go on their way", npcName(r.ID))
+		} else if json.Unmarshal(line, &r) == nil {
 			logf("combat: %s turned on you or another companion (the game's combat AI): put back on whoever is after you (stopped if nobody is)", npcName(r.ID))
 		}
 	case "lost":

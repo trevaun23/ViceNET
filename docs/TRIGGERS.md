@@ -221,6 +221,7 @@ Every event has `originator`, `originator_name`, `target`, `target_name`, `text`
 | `vicenet_mood_scared` | (2.2.1) Someone who just became scared (from what the game shows is happening to them) reacts out loud. | `mood_change` | `npc_dialogue` | yes |
 | `vicenet_mood_worried` | (2.2.1) Someone who just became worried (from what the game shows is happening to them) reacts out loud. | `mood_change` | `npc_dialogue` | yes |
 | `vicenet_mood_shaken` | (2.2.1) Someone who just became shaken (from what the game shows is happening to them) reacts out loud. | `mood_change` | `npc_dialogue` | yes |
+| `vicenet_mood_jolted` | (2.2.1) Someone who just became jolted (from what the game shows is happening to them) reacts out loud. | `mood_change` | `npc_dialogue` | yes |
 | `vicenet_mood_alarmed` | (2.2.1) Someone who just became alarmed (from what the game shows is happening to them) reacts out loud. | `mood_change` | `npc_dialogue` | yes |
 | `vicenet_mood_startled` | (2.2.1) Someone who just became startled (from what the game shows is happening to them) reacts out loud. | `mood_change` | `npc_dialogue` | yes |
 | `vicenet_mood_suspicious` | (2.2.1) Someone who just became suspicious (from what the game shows is happening to them) reacts out loud. | `mood_change` | `npc_dialogue` | yes |

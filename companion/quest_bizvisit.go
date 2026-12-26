@@ -41,6 +41,13 @@ const encounterSource = "intelengine:visit"
 
 func encounterQuest(q Quest) bool { return strings.HasPrefix(q.Source, encounterSource) }
 
+// bizVisitQuest (2.2.45): a business visit's quest. The visit moves its people and makes their opening; the quest
+// only mirrors the stages. (2.2.44 let the quest send the leader to "the job site where you were found working" at
+// the decision, and call out to you a second time.)
+func bizVisitQuest(q Quest) bool {
+	return encounterQuest(q) && q.TemplateID == "business_protection_visit"
+}
+
 // bizQuestOf: the visit's quest, if it has one.
 func bizQuestOf(ev *bizEvent) (Quest, bool) {
 	if ev == nil || ev.QuestID == "" {

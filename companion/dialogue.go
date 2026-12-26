@@ -1268,7 +1268,7 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 	finishRest()                                                                       // (2.2.17) the rest of the reply, now the line is under way
 	keepThought(speaker, thought, speech, target)
 	if hasVibe && target == "player" && !combat {
-		go applyVibe(speaker, n, vibe) // (2.0.10) rapport moves for real
+		go applyVibe(speaker, n, vibeCounts(speaker, trigger, vibe)) // (2.0.10) rapport moves for real
 	}
 	if vol == "shout" {
 		go shoutHeard(speaker, target, speech)
@@ -1365,10 +1365,19 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 			}
 		}
 	}
+	// (2.2.45) you asked for your bag back from whoever holds it: it's handed back, whatever they said ("give me the
+	// bag back", "the bag I gave you"). Kristen joked about it and then chose an action she couldn't take.
+	if target == "player" && !onPhone && holdsBag(n) && wantsBagBack(playerWordsIn(trigger)) &&
+		(action == "" || strings.EqualFold(action, "NONE") || strings.EqualFold(action, "GiveItemToPlayer")) {
+		action, params = "GiveItemToPlayer", map[string]string{"item": "bag", "_forced": "1"}
+		docWrite("action", n.Name+": you asked for your bag back (\""+truncate(playerWordsIn(trigger), 60)+"\"), so they hand it over")
+	}
 	// (2.1.61) you offered them a job: the hiring form opens, whatever they said back (questions about the pay, the
 	// hours, what the work is: those get answered while you fill it in, and Deny is always there). The AI kept
 	// asking question after question instead of choosing HireNPC. Once per person every 3 minutes.
-	if (action == "" || strings.EqualFold(action, "NONE")) && target == "player" && !onPhone && !combat && isJobOffer(trigger) && hireOfferNew(n.Key) {
+	// (2.2.45) only the player's own words: an instruction to the NPC ("(You came over to Jason for a reason...")
+	// opened the hiring form on a business visitor
+	if (action == "" || strings.EqualFold(action, "NONE")) && target == "player" && !onPhone && !combat && isJobOffer(playerWordsIn(trigger)) && bizVisitorOf(speaker) == nil && hireOfferNew(n.Key) {
 		for _, x := range acts {
 			if x.Name == "HireNPC" {
 				action, params = "HireNPC", map[string]string{}
@@ -1788,11 +1797,12 @@ func nextSpeakerT(lastSpeaker, lastTarget, line string, chain int, turn *SpeechT
 
 // ---------------------------------------------------------------- narration and reactions
 
-func narrate(e Event) {
+// narrate: one line about e. facts: what is known of it besides its text (narratorfacts.go).
+func narrate(e Event, facts string) {
 	s := currentWorld()
 	scene, _ := sceneDescription()
 	line, err := chatL("default", []Msg{{Role: "user", Content: renderPrompt("narration.tmpl", map[string]any{
-		"Setting": renderPrompt("setting.tmpl", nil), "World": worldContext(s), "Scene": scene, "Event": e.Text, "Events": eventLines(recentEvents("", 5)),
+		"Setting": renderPrompt("setting.tmpl", nil), "World": worldContext(s), "Scene": scene, "Event": e.Text + facts, "Events": eventLines(recentEvents("", 5)),
 	})}}, "Narrator")
 	if err != nil || strings.TrimSpace(line) == "" {
 		return
@@ -2245,7 +2255,8 @@ func promptExtras(n NPC, speaker, target string) []string {
 	if target == "player" {
 		out = append(out, introNote(speaker)...) // (2.2.15) an intro still owed: their answer starts with it
 	}
-	out = append(out, gameMoodNote(speaker)...)   // (2.1.95)
+	out = append(out, gameMoodNote(speaker)...) // (2.1.95)
+	out = append(out, aftershockNote(speaker)...)
 	out = append(out, bizVisitorNote(speaker)...) // (2.1.95) a business visitor knows why they're here
 	out = append(out, questPersonNote(n)...)      // (2.2.6) a quest they're part of (giver, someone to convince...)
 	out = append(out, hangoutNote(n)...)          // (2.2.41) an outing they're on, or a plan they suggested
@@ -2454,4 +2465,21 @@ func lineReady(sofar string) (string, bool) {
 		keep = append(keep, l)
 	}
 	return "", false
+}
+
+// playerWordsIn (2.2.45): the player's own words in a trigger ("Jason says to you: \"...\""), or "" when the
+// trigger is an instruction to the NPC (in brackets) and not something the player said.
+func playerWordsIn(trigger string) string {
+	t := strings.TrimSpace(trigger)
+	if strings.HasPrefix(t, "(") || strings.HasPrefix(t, "*") {
+		return ""
+	}
+	if i := strings.Index(t, "says to you: \""); i >= 0 {
+		rest := t[i+len("says to you: \""):]
+		if b := strings.LastIndex(rest, "\""); b >= 0 {
+			return rest[:b]
+		}
+		return rest
+	}
+	return t
 }

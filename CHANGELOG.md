@@ -1,5 +1,43 @@
 # ViceNet changelog
 
+## 2.2.45
+
+**Business visits: no waiting.** When you're already at the place, the visitors are put right there, 5-12 m from you (behind the camera when there's room), with their car parked nearby, and the leader starts talking at once.
+- When you're not there yet, a visit only picks stages where they're already waiting for you. They never "arrive" while you travel.
+- The rest of the crew follow the leader instead of wandering off. Only the leader walks up to you.
+- They leave the way they came: the leader drives and the others get in as passengers. The car drives off once everyone is in.
+- A visit's quest no longer sends people to "the job site" or adds a second "calls out to you" opener.
+- When the leader says what they want in their own words, it counts as said. They don't reintroduce themselves any more.
+- A visitor's retry note no longer opens the hiring form. Only your own words do.
+
+**TALK prompt after a fight.** The game can leave your combat flag on after a fight ends. The TALK prompt now only hides when someone near you is really fighting.
+
+**Text box editing.** The talk box and the phone thread now support:
+- Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+Z.
+- Shift+arrows, Shift+Home and Shift+End to select text.
+- Ctrl+arrows to move a word, and Ctrl+Backspace or Ctrl+Delete to delete a word.
+- Home, End and Delete.
+
+Typing replaces the selected text. The phone shows the selection in [brackets].
+
+**Hiring and job forms.** The hiring form's "Who" list leaves out people who already work for you. The job-edit form's buttons are "Confirm changes" and "Cancel".
+
+**Companions: stuck, circle, dismissed.**
+- A companion whose walk failed (stuck on scenery) is let go to follow you again instead of being held for 45 s.
+- In a fight, every companion on foot keeps to a close defensive circle around you, and the circle moves with you. The default radius is 6 m (was 10); a saved 10 is changed to 6 once. It's still under Settings. Locomotion and navigation are unchanged.
+- A dismissed companion never turns on you:
+  - The bodyguard combat settings are fully undone, and their gun is put away.
+  - If the game puts them in a fight with you within 3 minutes, the fight is stopped and they go on their way.
+
+**Crashes aren't injuries.** Damage taken while riding in a crash makes them shaken by the crash. It no longer makes them hurt or "hit by a car". An injury they've mentioned once isn't brought up again unless someone asks.
+
+**Your bag back.** When you ask the companion holding your bag for it back ("give me the bag back", "the bag I gave you"), they hand it over through the game's own hand-over, even if they joked about it first.
+- Holding your bag now counts as having something to give, even with nothing else on them.
+
+**OpenRouter attribution.** API calls now name the project as https://github.com/trevaun23/vicenet (was https://github.com/vicenet).
+
+**PR #116 kept.** The car-hit work from PR #116 (what the car hit, the "jolted" mood, ride traits, the narrator's facts, the asi's collision reading) is back in full. 2.2.44 had partly overwritten it. The crash change above builds on it.
+
 ## 2.2.44
 
 **Business visits: the quest follows what's really said.** At the gas station, Silvia said what Jin Cruz's crew wanted and you paid. The visit ended properly, but its quest stayed at "Hear them out" while they left. Three causes, all fixed:

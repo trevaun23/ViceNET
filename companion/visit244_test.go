@@ -13,9 +13,9 @@ import (
 func bizTestVisit(t *testing.T) (*bizEvent, string, string, Quest) {
 	t.Helper()
 	s, n := questTestWorld(t)
-	mate := strings.Repeat("7", 32)
+	mate := strings.Repeat("3", 32)
 	nextWorld(&s, func(w *Snapshot) {
-		w.Peds = append(w.Peds, Ped{ID: mate, Human: true, HP: 200, X: 3, Y: 0, MK: "7777777777777777"})
+		w.Peds = append(w.Peds, Ped{ID: mate, Human: true, HP: 200, X: 3, Y: 0, MK: "3333333333333333"})
 	})
 	observeNPCs(s)
 	ev := &bizEvent{Leader: n.ID, IDs: []string{n.ID, mate}, Target: "player", Place: "Arrow Gas Station", Group: "three men from Jin Cruz's crew",
@@ -142,5 +142,130 @@ func TestHangoutStepsBringPeople(t *testing.T) {
 	o := &QuestObjective{Type: "MeetGroup", Params: map[string]any{"locationKey": "x", "participantIds": []any{"vn-1", "vn-2"}}}
 	if p := stepPeople(q, o); len(p) != 2 {
 		t.Fatalf("MeetGroup's people: %v", p)
+	}
+}
+
+// (2.2.45) the hiring form's "Who": nobody who already works for you
+func TestHireWhoSkipsStaff(t *testing.T) {
+	s, n := questTestWorld(t)
+	other := strings.Repeat("5", 32)
+	nextWorld(&s, func(w *Snapshot) {
+		w.Peds = append(w.Peds, Ped{ID: other, Human: true, HP: 200, X: 3, MK: "5555555555555555"})
+	})
+	observeNPCs(s)
+	loadStaff()
+	staffMu.Lock()
+	staff.Employees[n.Key] = &Employee{Key: n.Key, Name: n.Name, Status: "active"}
+	staffMu.Unlock()
+	t.Cleanup(func() { staffMu.Lock(); delete(staff.Employees, n.Key); staffMu.Unlock() })
+	all, hire := strings.Join(nearbyPeopleOpts(), ";"), strings.Join(nearbyHireOpts(), ";")
+	if !strings.Contains(all, n.ID) {
+		t.Fatalf("they're nearby: %s", all)
+	}
+	if strings.Contains(hire, n.ID) || !strings.Contains(hire, other) {
+		t.Fatalf("hiring: not the one who works for you, the other yes: %s", hire)
+	}
+}
+
+// (2.2.45) a business visit's crew keeps with its leader; the quest never moves them or calls out a second time
+func TestBizCrewTailsLeader(t *testing.T) {
+	ev, lead, mate, q := bizTestVisit(t)
+	if !bizVisitQuest(q) {
+		t.Fatal("the visit's quest is recognised")
+	}
+	for _, st := range presenceSteps() {
+		if st.q.ID == q.ID {
+			t.Fatal("a visit's quest doesn't bring or move its people")
+		}
+	}
+	s := currentWorld()
+	nextWorld(&s, func(w *Snapshot) {
+		for i := range w.Peds {
+			if w.Peds[i].ID == mate {
+				w.Peds[i].X, w.Peds[i].Y = 30, 0 // wandered off
+			}
+		}
+	})
+	bizKeepTogether(ev, s)
+	bizTogetherMu.Lock()
+	_, sent := bizTailAt[mate]
+	_, leaderSent := bizTailAt[lead]
+	bizTogetherMu.Unlock()
+	if !sent || leaderSent {
+		t.Fatalf("the one off on their own is sent after the leader (and never the leader): %v %v", sent, leaderSent)
+	}
+	// an intent paraphrased counts as said for a business visitor (no reintroducing)
+	registerIntent(convIntent{Live: lead, Target: "player", Opening: "(say it)", Source: "business", Reason: "they want to hire Arrow Gas Station for a high-profile celebrity car-show"})
+	intentWatch(lead, "player", "Got a celebrity show that needs a home, and your lot's perfect.", nil)
+	if introOwed(lead) {
+		t.Fatal("their first real line to you was their opening, in their own words")
+	}
+	endIntent(lead, "cancelled", "test")
+}
+
+func TestPlayerWordsOnly(t *testing.T) {
+	if playerWordsIn("(You came over to Jason for a reason and it hasn't come across yet: work. Say it now.)") != "" {
+		t.Fatal("an instruction to the NPC isn't the player's words")
+	}
+	if w := playerWordsIn(playerName() + " says to you: \"i want you to work for me\""); w != "i want you to work for me" {
+		t.Fatalf("%q", w)
+	}
+	if !isJobOffer(playerWordsIn(playerName() + " says to you: \"i want you to work for me\"")) {
+		t.Fatal("a real job offer still opens the form")
+	}
+}
+
+func TestStaleCombatDoesNotHideTalk(t *testing.T) {
+	s := snap(Ped{ID: strings.Repeat("4", 32), Human: true, HP: 200, X: 2})
+	s.Player.Combat = true
+	if playerReallyFighting(s) {
+		t.Fatal("the game's combat flag with nobody fighting doesn't hide TALK")
+	}
+	s.Peds[0].Shoot = true
+	if !playerReallyFighting(s) {
+		t.Fatal("someone shooting near you: a real fight")
+	}
+}
+
+// (2.2.45) a crash with them in the car: shaken, not "hit by a car in the hip"; and an injury mentioned once is dropped
+func TestCrashIsNotAnInjury(t *testing.T) {
+	id := strings.Repeat("2", 32)
+	p := Ped{ID: id, Human: true, HP: 200, X: 2, Veh: true, Follower: true}
+	s := snap(p)
+	setWorld(s)
+	gmoodMu.Lock()
+	gmoods[id] = &gameMoodState{lastHP: 200}
+	gmoodMu.Unlock()
+	p.HP, p.Hitv, p.Bn = 150, true, -2127307239
+	s2 := snap(p)
+	setWorld(s2)
+	gameMoodTick()
+	gmoodMu.Lock()
+	st := gmoods[id]
+	hurtAt, vcAt := st.hurtAt, st.vcAt
+	mood, why := readGameMood(s2, p, st, nil, nil)
+	gmoodMu.Unlock()
+	if !hurtAt.IsZero() || strings.Contains(why, "a car just hit you") {
+		t.Fatalf("a knock in the car isn't an injury or a car hitting them (%s: %s)", mood, why)
+	}
+	if vcAt.IsZero() {
+		t.Fatal("it's the car hitting something: shaken")
+	}
+	n := NPC{Name: "Priya", History: []Line{{Time: time.Now(), Speaker: "Priya", Text: "My hip is killing me, fuck."}}}
+	if _, k := harpedOn(n); k < 1 {
+		t.Fatal("one mention counts")
+	}
+}
+
+func TestWantsBagBack(t *testing.T) {
+	for _, y := range []string{"give me the bag back", "no, the bag I gave you", "let me get back my bag", "gimme my duffel", "I'll take my bag back", "hand me the bag"} {
+		if !wantsBagBack(y) {
+			t.Errorf("%q asks for the bag back", y)
+		}
+	}
+	for _, n := range []string{"hold my bag", "take my bag", "keep the bag for me", "nice weather", "a bag of weed"} {
+		if wantsBagBack(n) {
+			t.Errorf("%q isn't asking for it back", n)
+		}
 	}
 }

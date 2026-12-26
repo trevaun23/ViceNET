@@ -28,7 +28,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.2.44"
+#define VN_VERSION "2.2.45"
 
 namespace {
 
@@ -1260,9 +1260,30 @@ void compWarpReset(const Entity& p) {
 }
 
 void bagLeave(const Entity& p);  // baghandover.h: the player's bag on their back is kept
+// (2.2.45) someone just let go: for 3 minutes they never fight you. Priya, Kristen and Natasha were dismissed with
+// guns in hand right after a shoot-out (you still armed): back in their own relationship group, with the bodyguard's
+// "never flee" and "fight armed or unarmed" still set, the game had all three in a fight within half a second, and
+// Priya shot at you. Now the bodyguard's combat settings are all undone, the gun goes away, and if the game puts
+// one of them in a fight with you anyway it's stopped (infightTick) and they go on their way.
+struct ExComp { Entity ped; uint64_t until = 0, logAt = 0; };
+ExComp g_exComp[12];
+void exCompAdd(const Entity& p) {
+    ExComp* slot = nullptr;
+    for (auto& x : g_exComp) if (x.ped == p) slot = &x;
+    if (!slot) for (auto& x : g_exComp) if (!x.ped.valid() || nowMs() > x.until) { slot = &x; break; }
+    if (!slot) slot = &g_exComp[0];
+    *slot = ExComp{p, nowMs() + 180000, 0};
+}
 void releaseComp(const Entity& p) {
     Companion* c = findComp(p);
     if (!c) return;
+    if (ENTITY::DOES_ENTITY_EXIST(p) && !PED::IS_PED_DEAD_OR_DYING(p, TRUE)) {
+        exCompAdd(p);
+        PED::SET_PED_COMBAT_ATTRIBUTES(p, CF_ALWAYS_FIGHT, FALSE);
+        PED::SET_PED_COMBAT_ATTRIBUTES(p, CF_NO_FLEE_FROM_COMBAT, FALSE);
+        PED::SET_PED_COMBAT_ATTRIBUTES(p, CF_FIGHT_ARMED_UNARMED, FALSE);
+        if (!PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE)) WEAPON::SET_CURRENT_PED_WEAPON(p, W_UNARMED, TRUE, 0, FALSE, FALSE, 4);
+    }
     if (c->defArea && ENTITY::DOES_ENTITY_EXIST(p) && nativeOk(N_REMOVE_DEFAREA)) PED::REMOVE_PED_DEFENSIVE_AREA(p, FALSE);  // (2.1.39)
     c->defArea = false;
     if (ENTITY::DOES_ENTITY_EXIST(p) && c->relSet) {  // (2.1.28) their own relationship group back
@@ -1876,6 +1897,23 @@ void infightTick() {
     Entity me = PLAYER::PLAYER_PED_ID();
     if (!me.valid()) return;
     uint64_t t = nowMs();
+    for (auto& x : g_exComp) {  // (2.2.45) just let go: never on you
+        if (!x.ped.valid()) continue;
+        if (t > x.until || !ENTITY::DOES_ENTITY_EXIST(x.ped) || PED::IS_PED_DEAD_OR_DYING(x.ped, TRUE) || findComp(x.ped)) { x = ExComp{}; continue; }
+        bool onMe = PED::IS_PED_IN_COMBAT(x.ped, me) != FALSE;
+        if (!onMe && nativeOk(N_FACING_PED)) onMe = PED::IS_PED_FACING_PED(x.ped, me, 30.f) && PED::IS_PED_SHOOTING(x.ped);
+        if (!onMe || t < x.logAt) continue;
+        x.logAt = t + 1500;
+        TASK::CLEAR_PED_TASKS(x.ped, FALSE, FALSE);
+        if (!PED::IS_PED_IN_ANY_VEHICLE(x.ped, FALSE, FALSE, FALSE)) {
+            WEAPON::SET_CURRENT_PED_WEAPON(x.ped, W_UNARMED, TRUE, 0, FALSE, FALSE, 4);
+            TASK::TASK_WANDER_STANDARD(x.ped, 10.f, 10);
+        }
+        logLine("ViceNet: someone you just let go was set on you by the game: stopped");
+        Out& o = g_out; o.reset();
+        o.ch('{'); o.key("t"); o.str("infight_stopped"); o.key("id"); o.id(x.ped); o.kb("ex", true); o.ch('}');
+        sendLine();
+    }
     friendlyFireTick(me);
     staffTick();  // (2.1.60)
     for (auto& c : g_comp) {
@@ -2256,10 +2294,13 @@ void maintainComps() {
             // cover inside that sphere, so they stay at your side and shoot from there. (2.1.38 walked them back
             // with TASK_GO_TO_ENTITY instead, which took them out of the fight every few seconds: they never shot.)
             // The area comes off when the fight is over.
-            if (g_combatNav && c.foe.valid() && !c.waiting && !c.breakUntil && !pedInVeh && !veh.valid()) {
-                bool foeGone = foeDown(c.foe) || PED::IS_PED_IN_COMBAT(me, Entity{}) == FALSE;
+            // (2.2.45) every companion on foot while you're in a fight keeps the circle, not only one ViceNet put on a
+            // foe: the ones the game's own combat AI took into it ran off on their own
+            bool meFighting = PED::IS_PED_IN_COMBAT(me, Entity{}) != FALSE;
+            if (g_combatNav && (c.foe.valid() || meFighting) && !c.waiting && !c.breakUntil && !pedInVeh && !veh.valid()) {
+                bool foeGone = !meFighting || (c.foe.valid() && foeDown(c.foe));
                 if (foeGone) c.shotAt = 0;
-                if (!foeGone && now >= c.cnAt && nativeOk(N_SPHERE_DEFAREA)) {
+                if (meFighting && now >= c.cnAt && nativeOk(N_SPHERE_DEFAREA)) {
                     c.cnAt = now + 1500;
                     if (!c.defArea || dist3(mc, c.defAt) > 3.f) {
                         PED::SET_PED_SPHERE_DEFENSIVE_AREA(c.ped, mc, g_cnAdv, FALSE, FALSE, FALSE);
@@ -2277,7 +2318,7 @@ void maintainComps() {
                 // wants a better spot it can't reach): with a clear line to them for 3 s without a shot, they fire
                 // a burst at them (SET_PED_SHOOTS_AT_COORD, as the warning shots use). Never when you or another
                 // companion is within 1.5 m of the line of fire.
-                if (!foeGone && now >= c.fireAt && nativeOk(N_SHOOT_AT) && nativeOk(N_LOS_ENTITY) && WEAPON::IS_PED_ARMED(c.ped, 6)) {
+                if (!foeGone && c.foe.valid() && now >= c.fireAt && nativeOk(N_SHOOT_AT) && nativeOk(N_LOS_ENTITY) && WEAPON::IS_PED_ARMED(c.ped, 6)) {
                     c.fireAt = now + 500;
                     if (PED::IS_PED_SHOOTING(c.ped)) c.shotAt = now;
                     else if (!c.shotAt) c.shotAt = now;
@@ -2296,7 +2337,7 @@ void maintainComps() {
                     }
                 }
             }
-            if (c.defArea && (!c.foe.valid() || PED::IS_PED_IN_COMBAT(me, Entity{}) == FALSE || pedInVeh || veh.valid() || !g_combatNav)) {
+            if (c.defArea && (PED::IS_PED_IN_COMBAT(me, Entity{}) == FALSE || pedInVeh || veh.valid() || !g_combatNav)) {  // (2.2.45) kept while you're fighting
                 c.defArea = false;
                 if (nativeOk(N_REMOVE_DEFAREA)) PED::REMOVE_PED_DEFENSIVE_AREA(c.ped, FALSE);
             }
@@ -4238,6 +4279,7 @@ void compBlips() {
     }
 }
 
+#include "carhit.h"  // what the player's car hit
 void sendSnapshot() {
     Entity me = PLAYER::PLAYER_PED_ID();
     if (!me.valid() || !ENTITY::DOES_ENTITY_EXIST(me)) return;
@@ -4269,6 +4311,7 @@ void sendSnapshot() {
     o.kf("speed", ENTITY::GET_ENTITY_SPEED(veh.valid() ? veh : me));
     if (veh.valid()) {  // the player's vehicle: collisions (crashes), burnouts, damage
         o.kb("vcol", nativeOk(N_COLLIDED) && vh::invoke<bool>(N_COLLIDED, veh));
+        carhit::write(o);
         o.kb("vbo", nativeOk(N_BURNOUT) && vh::invoke<bool>(N_BURNOUT, veh));
         o.kb("vroll", nativeOk(N_VEH_ROLLED) && vh::invoke<bool>(N_VEH_ROLLED, veh));
         o.kb("vfire", nativeOk(N_VEH_FIRE) && vh::invoke<bool>(N_VEH_FIRE, veh));
@@ -4429,7 +4472,9 @@ void sendSnapshot() {
         o.ki("model", ENTITY::GET_ENTITY_MODEL(p));
         o.kb("male", PED::IS_PED_MALE(p));
         o.kb("human", PED::IS_PED_HUMAN(p));
-        o.ki("hp", ENTITY::GET_ENTITY_HEALTH(p));
+        int hpNow = ENTITY::GET_ENTITY_HEALTH(p);
+        carhit::g_seen[i] = {p, hpNow};
+        o.ki("hp", hpNow);
         o.kb("dead", PED::IS_PED_DEAD_OR_DYING(p, TRUE));
         // (2.0.18) downed (knocked out, alive) vs dying vs dead, from the game itself: only when it can matter
         if (nativeOk(N_DEATH_STATE) && (ENTITY::GET_ENTITY_HEALTH(p) < 160 || PED::IS_PED_RAGDOLL(p) || dist3(c, pc) < 30.f)) {  // (2.0.34) knocked out with health left too
@@ -4450,7 +4495,7 @@ void sendSnapshot() {
                 if (nativeOk(N_HORN) && vh::invoke<bool>(N_HORN, p)) o.kb("hn", true);
                 if (nativeOk(N_VEH_FIRE) && vh::invoke<bool>(N_VEH_FIRE, pv)) o.kb("vf", true);
                 if (nativeOk(N_VEH_ROLLED) && vh::invoke<bool>(N_VEH_ROLLED, pv)) o.kb("vr", true);
-                if (nativeOk(N_COLLIDED) && vh::invoke<bool>(N_COLLIDED, pv)) o.kb("vc", true);
+                if (nativeOk(N_COLLIDED) && carhit::bumped(pv)) o.kb("vc", true);  // not the road
                 if (nativeOk(N_ON_BIKE) && PED::IS_PED_ON_ANY_BIKE(p)) o.kb("bike", true);
             }
         }
@@ -4959,7 +5004,12 @@ LocoArrived g_locoArr[24];
 Loco* locoFind(const Entity& p) { for (auto& l : g_loco) if (l.p.valid() && l.p == p) return &l; return nullptr; }
 bool locoBusy(const Entity& p) { return locoFind(p) != nullptr; }
 inline float hdist(const Vector3& a, const Vector3& b) { float dx = a.x - b.x, dy = a.y - b.y; return __builtin_sqrtf(dx * dx + dy * dy); }
+void talkHold(const Entity& p, uint64_t ms);
 void locoEvent(const Loco& l, const char* ev, const char* why, float d) {
+    // (2.2.45) a companion's walk over to someone that failed (stuck on geometry, no progress): their following of
+    // you takes over at once (with its own route recovery). The talk hold kept them standing where they got stuck
+    // for up to 45 s (Priya, after a fight, walking over to someone she couldn't reach).
+    if (ev && ev[0] == 'f' && sstarts(ev, "failed") && findComp(l.p)) talkHold(l.p, 0);
     Out& o = g_out; o.reset();
     o.ch('{'); o.key("t"); o.str("loco"); o.key("id"); o.id(l.p); o.ki("req", l.id); o.key("owner"); o.str(l.owner);
     o.key("ev"); o.str(ev); o.key("why"); o.str(why ? why : ""); o.ki("d", int64_t(d));
@@ -5518,6 +5568,7 @@ void runAction(const char* name, const Entity& p, const Entity& target, const ch
     } else if (sstarts(name, "stop_following") || sstarts(name, "dismiss")) {
         bool was = findComp(p) != nullptr;
         releaseComp(p);
+        if (!was && ENTITY::DOES_ENTITY_EXIST(p) && !PED::IS_PED_DEAD_OR_DYING(p, TRUE)) exCompAdd(p);  // (2.2.45) never on you after
         pkgClear(p);  // (1.31) and no conversation package keeps them walking after you
         // (2.0.6) everything else that can keep someone on your tail is undone too, whether or not they were in
         // ViceNet's companion list: your ped group, a pending get-in-and-follow, a car escort behind you
@@ -12054,6 +12105,7 @@ void frameTick() {
                 g_pendRm.at = 0;
             }  // (2.0.20) native HUD available on this build?
             if (ready) quietSense(now);
+            if (ready && g_gtSame < 3) carhit::tick();  // every frame, also with the phone out; not while paused
             if (ready && g_quiet) {
                 // (2.0.14) pause menu / map / phone: a slow snapshot only
                 if (now >= nextSnap) { nextSnap = now + (g_gtSame >= 3 ? 2500 : 500); uint64_t t0 = nowMs(); sendSnapshot(); tSnap = nowMs() - t0; }

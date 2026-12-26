@@ -75,7 +75,7 @@ func companionsReact(s *Snapshot, trig string) {
 		if (p.Follower || p.Guard) && !p.Dead && s.distToPlayer(p) < nearbyR()+3 {
 			id := p.ID
 			go requestSpeak(P2Urgent, "state", trig, 0, func(t *SpeechTurn) {
-				if unpromptedHeld(id, "reaction") { // (2.1.55)
+				if unpromptedHeld(id, "reaction") || afraidSkip(id, trig) { // (2.1.55) nor a word about the view right after a fright
 					return
 				}
 				npcRespondT(id, "player", trig, 1, t)
@@ -133,7 +133,7 @@ func healthNote(id string) []string {
 	// (2.0.15) only someone ViceNet SAW get hurt (or really near death): plenty of people spawn below full health,
 	// and every one of them was moaning about aches. And it colours the talk; it isn't the topic.
 	// (2.1.55) already brought it up: they drop it (a lone companion said her shoulder hurt in 5 of 8 lines)
-	if part, k := harpedOn(npcSnapshot(id)); k >= 2 {
+	if part, k := harpedOn(npcSnapshot(id)); k >= 1 { // (2.2.45) once is enough (was twice: they kept on about their hip)
 		what := "your injury"
 		if part != "" {
 			what = "your " + part
@@ -145,7 +145,7 @@ func healthNote(id string) []string {
 		if where == "" {
 			where = []string{"your ribs and your side", "your leg and your back", "your head and your shoulder"}[len(id)%3]
 		}
-		return []string{fmt.Sprintf("You're badly hurt (about %d%% health): %s. You don't want to run. Mention it only if it matters right now; don't make every line about the pain.", (p.HP-100)*100/100, where)}
+		return []string{fmt.Sprintf("You're badly hurt (about %d%% health): %s. You don't want to run. It colours how you sound; you don't talk about it unless someone asks or it stops you doing something. Never more than once.", (p.HP-100)*100/100, where)}
 	case where != "" && p.HP < 170:
 		return []string{"You got hurt a bit (" + where + "); you'd rather not run. Not worth talking about unless asked."}
 	}
@@ -516,6 +516,9 @@ func transportNote(n NPC) []string {
 }
 
 func plural2(k int) string {
+	if k == 1 {
+		return "once"
+	}
 	if k == 2 {
 		return "twice"
 	}

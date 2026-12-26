@@ -202,7 +202,7 @@ func presenceSteps() []liveStep {
 	defer questMu.Unlock()
 	var out []liveStep
 	for _, q := range questsSortedLocked() {
-		if q.Status != QInProgress {
+		if q.Status != QInProgress || bizVisitQuest(*q) { // (2.2.45) a visit's people are moved by the visit only
 			continue
 		}
 		o := q.cur()
@@ -590,6 +590,9 @@ func runQuestGreet() {
 		}
 		for _, st := range liveSteps() {
 			q, o := st.q, st.o
+			if bizVisitQuest(q) { // (2.2.45) the visit has its own opening: no second "calls out to you"
+				continue
+			}
 			who := stepPerson(q, &o)
 			if who == "" || (o.Type == "ReportBack" && pStr(&o, "how") == "text") {
 				continue

@@ -148,7 +148,7 @@ func syncNativeUI() {
 	}
 	// TALK prompt on the person faced, close, on foot, not fighting, text box closed
 	want := ""
-	if c.NativePrompt && !s.Player.Veh && !s.Player.Shooting && !s.Player.Combat {
+	if c.NativePrompt && !s.Player.Veh && !s.Player.Shooting && !playerReallyFighting(s) {
 		uiMu.Lock()
 		open := menuOpen
 		uiMu.Unlock()
@@ -173,7 +173,7 @@ func syncNativeUI() {
 	nuiMu.Lock()
 	curOn, curLbl := promptOn, promptLbl
 	nuiMu.Unlock()
-	if curOn != "" && want != curOn && c.NativePrompt && !s.Player.Veh && !s.Player.Shooting && !s.Player.Combat {
+	if curOn != "" && want != curOn && c.NativePrompt && !s.Player.Veh && !s.Player.Shooting && !playerReallyFighting(s) {
 		uiMu.Lock()
 		open := menuOpen
 		uiMu.Unlock()
@@ -429,4 +429,22 @@ func promptThroughScenario(id string) bool {
 		return true
 	}
 	return emotedRecently(id)
+}
+
+// playerReallyFighting (2.2.45): the game's combat flag on the player is often left on with nothing going on (it was
+// set as he arrived at his gas station for a visit, "Jason is in a fight", with nobody fighting), and it hid TALK on
+// everyone. It counts only with someone near really fighting (shooting, in a melee, or in combat with a threat).
+func playerReallyFighting(s *Snapshot) bool {
+	if s == nil || !s.Player.Combat {
+		return false
+	}
+	for _, p := range s.Peds {
+		if p.Dead || !p.Human || s.distToPlayer(p) > 60 || p.Follower || p.Guard {
+			continue
+		}
+		if p.Shoot || p.Mel || (p.Combat && inRealFight(s, p)) {
+			return true
+		}
+	}
+	return false
 }

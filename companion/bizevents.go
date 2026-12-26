@@ -810,6 +810,43 @@ func onScreen(s *Snapshot, x, y float64) bool {
 	return (dx*fx+dy*fy)/l > math.Cos(70*math.Pi/180) // a 140-degree cone: the screen plus a margin
 }
 
+// bizSpotRightHere (2.2.45): where visitors stand when they arrive with you there: on the game's navmesh, 5-12 m
+// from you, at your level, behind the camera if there's such a spot, else anywhere that close.
+func bizSpotRightHere() (float64, float64, float64, bool) {
+	s := currentWorld()
+	if s == nil {
+		return 0, 0, 0, false
+	}
+	P := s.Player
+	h := s.Cam.RZ * math.Pi / 180
+	back := math.Atan2(math.Cos(h), -math.Sin(h)) + math.Pi // behind the camera
+	var fx, fy, fz float64
+	found := false
+	tries := 0
+	for _, r := range []float64{7, 9, 6} {
+		for k := 0; k < 8 && tries < 14; k++ {
+			a := back + float64((k+1)/2)*math.Pi/4*float64(1-2*(k%2))
+			cx, cy := P.X+r*math.Cos(a), P.Y+r*math.Sin(a)
+			tries++
+			sx, sy, sz, _, ok := pedSafeSpot(cx, cy, P.Z)
+			if !ok || math.Hypot(sx-cx, sy-cy) > 3.5 || math.Abs(sz-P.Z) > 2.5 {
+				continue
+			}
+			d := math.Hypot(sx-P.X, sy-P.Y)
+			if d < 5 || d > 12 {
+				continue
+			}
+			if !onScreen(s, sx, sy) {
+				return sx, sy, sz, true
+			}
+			if !found {
+				fx, fy, fz, found = sx, sy, sz, true
+			}
+		}
+	}
+	return fx, fy, fz, found
+}
+
 // offScreenKerb (2.2.6): a kerb spot near the place, at least 40 m from the player and out of the camera's view,
 // for people who pull up while the player is there (they used to appear right in front of you).
 func offScreenKerb(x, y, z float64) (float64, float64, float64, float64, bool) {
@@ -865,7 +902,18 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 	}
 	if stage == "" {
 		st := bizStages(pick.Kind, len(here) > 0)
-		stage = st[rand.Intn(len(st))]
+		// (2.2.45) you're not there yet: they're already there when you get there (waiting, or in it with your
+		// people), never still to pull up and walk over: that wasted minutes
+		var already []string
+		for _, x := range st {
+			if x != "arrived" {
+				already = append(already, x)
+			}
+		}
+		if len(already) == 0 {
+			already = []string{"waiting"}
+		}
+		stage = already[rand.Intn(len(already))]
 		if youHere {
 			stage = "arrived"
 		}
@@ -875,10 +923,26 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 		return nil, fmt.Errorf("no people models known yet for that")
 	}
 	cx, cy, cz, ch := kerbSpot(x, y, z)
+	// (2.2.45) you're there: they're put right there, a few metres from you, with their car parked by them, and the
+	// one doing the talking starts at once. (2.2.42-2.2.44 had them pull up 40-100 m off and walk over: walks that
+	// kept failing, three minutes before a word.)
+	rightHere := false
+	var hx, hy, hz float64
 	if youHere && stage == "arrived" {
-		if ox, oy, oz, oh, ok := offScreenKerb(x, y, z); ok {
+		if px, py, pz, ok := bizSpotRightHere(); ok {
+			rightHere, hx, hy, hz = true, px, py, pz
+			w := currentWorld()
+			if sp, ok := vehParkSpot(hx, hy, hz, 5, 30, "business visitor (right here)", func(vx, vy float64) bool {
+				return w == nil || math.Hypot(vx-w.Player.X, vy-w.Player.Y) >= 8
+			}); ok {
+				cx, cy, cz, ch = sp.X, sp.Y, sp.Z, sp.H
+			}
+			if w != nil {
+				docWrite("intel", fmt.Sprintf("business event at %s: you're there: they're right here, %.0f m from you, their car %.0f m off", place, math.Hypot(hx-w.Player.X, hy-w.Player.Y), math.Hypot(cx-w.Player.X, cy-w.Player.Y)))
+			}
+		} else if ox, oy, oz, oh, ok := offScreenKerb(x, y, z); ok {
 			cx, cy, cz, ch = ox, oy, oz, oh
-			docWrite("intel", fmt.Sprintf("business event at %s: you're there, so they pull up out of sight and walk over", place))
+			docWrite("intel", fmt.Sprintf("business event at %s: you're there, but no spot near you was free: they pull up and walk over", place))
 		}
 	}
 	life.mark("Spawn positions resolved")
@@ -927,6 +991,9 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 	}
 	ev.Target = target
 	ax, ay, az := cx+2.5, cy+1.5, cz
+	if rightHere {
+		ax, ay, az = hx, hy, hz
+	}
 	switch stage {
 	case "waiting":
 		a := rand.Float64() * 2 * math.Pi
@@ -1124,21 +1191,24 @@ func bizWalkUp(ev *bizEvent, trig string) {
 			docWrite("intel", fmt.Sprintf("business event at %s: the game had them in a fight with nobody; back to why they came", ev.Place))
 		}
 		d := math.Hypot(lp.X-s.Player.X, lp.Y-s.Player.Y)
+		bizKeepTogether(ev, s) // (2.2.45) the others stay with the one doing the talking
 		if ev.Target == "player" || ev.Target == "" {
 			bizArrivedCheck(ev, s)
 		}
 		if d <= 12 {
-			if !ev.Life.has("Arrived") { // (2.2.41) the opening waits for them to be really here (4-6 m, stopped), at most ~15 s
-				for _, id := range ev.IDs {
-					walkTo(id, "player")
-				}
-				if ev.Life != nil && time.Since(walkAt[ev.Leader]) < 15*time.Second && d > 4 {
-					continue
-				}
+			// (2.2.45) within 12 m they're here: the leader steps up while they start talking, no waiting for the
+			// walk to finish (it could take a minute, or fail)
+			if d > 4 {
+				walkTo(ev.Leader, "player")
+			}
+			if ev.Life != nil && !ev.Life.has("Arrived") {
+				ev.Life.stage("Arrived")
+				ev.Life.mark(fmt.Sprintf("Visitors arrived (%.1f m)", d))
+				ev.Life.wait("")
 			}
 			ev.Life.stage("Initiating Conversation")
-			for _, id := range ev.IDs {
-				sendCmd("ACT", "face", id, noID, "")
+			if d <= 4 {
+				sendCmd("ACT", "face", ev.Leader, noID, "")
 			}
 			for w := 0; w < 25 && !prepReady(ev.Leader) && prepBusyNow(ev.Leader); w++ {
 				time.Sleep(400 * time.Millisecond)
@@ -1161,9 +1231,7 @@ func bizWalkUp(ev *bizEvent, trig string) {
 		if !ev.Met && ev.Target != "" && ev.Target != "player" && (ev.Stage == "arrived" || ev.Stage == "waiting") && i%3 == 0 {
 			if t, ok := s.ped(ev.Target); ok && !t.Dead {
 				if math.Hypot(lp.X-t.X, lp.Y-t.Y) > 3.5 {
-					for _, id := range ev.IDs {
-						walkTo(id, ev.Target) // (2.2.41) one approach each
-					}
+					walkTo(ev.Leader, ev.Target) // (2.2.45) the leader; the others follow them
 				} else {
 					ev.Met = true
 					bizTalkStaff(ev)
@@ -1172,18 +1240,53 @@ func bizWalkUp(ev *bizEvent, trig string) {
 			}
 		}
 		// you're coming: the ones just pulling up or waiting walk up to you; an argument carries on until you're close
-		dp := math.Hypot(ev.X-s.Player.X, ev.Y-s.Player.Y)
-		if (d <= 80 || dp <= 45 || (ev.Stage == "arrived" && d <= 140)) && (ev.Stage == "arrived" || ev.Stage == "waiting" || d <= 25) && (!ev.Met || time.Since(ev.MetAt) > 25*time.Second) {
+		// (2.2.45) they're already at the place: the leader walks up once you're at the place too (within 35 m of
+		// them); the others follow the leader. Never a long walk out to meet you.
+		if d <= 35 && (ev.Stage == "arrived" || ev.Stage == "waiting" || d <= 25) && (!ev.Met || time.Since(ev.MetAt) > 25*time.Second) {
 			if !approached {
 				approached = true
 				ev.Life.mark("Approach initiated")
 			}
-			for _, id := range ev.IDs {
-				walkTo(id, "player")
-			}
+			walkTo(ev.Leader, "player")
 		}
 	}
 }
+
+// bizKeepTogether (2.2.45): everyone but the leader keeps with the leader (beside and a little behind them, the
+// game's follow-at-an-offset), sent again when one is more than 5 m off; never while there's a fight, they're
+// leaving, or someone's in a car. Before, they walked their own way and stood around, or wandered off while the
+// leader was still talking to you.
+func bizKeepTogether(ev *bizEvent, s *Snapshot) {
+	if ev == nil || s == nil || ev.Hostile || (ev.Result != nil && ev.Result.Load() != 0) {
+		return
+	}
+	lp, ok := s.ped(ev.Leader)
+	if !ok || lp.Dead || lp.Veh || lp.Combat {
+		return
+	}
+	bizTogetherMu.Lock()
+	defer bizTogetherMu.Unlock()
+	for _, id := range ev.IDs {
+		if id == ev.Leader {
+			continue
+		}
+		p, ok := s.ped(id)
+		if !ok || p.Dead || p.Down || p.Veh || p.Combat {
+			continue
+		}
+		last := bizTailAt[id]
+		if !last.IsZero() && (math.Hypot(p.X-lp.X, p.Y-lp.Y) <= 5 || time.Since(last) < 8*time.Second) {
+			continue
+		}
+		bizTailAt[id] = time.Now()
+		sendCmd("ACT", "tail", id, ev.Leader, "")
+	}
+}
+
+var (
+	bizTogetherMu sync.Mutex
+	bizTailAt     = map[string]time.Time{}
+)
 
 // bizTalkStaff (2.1.75): they've reached the one of your people they came for: the leader says why they came,
 // the employee answers.
@@ -1467,24 +1570,56 @@ func bizLeave(ev *bizEvent) {
 				}
 				if j == 0 && ev.Car != "" {
 					sendCmd("ACT", "take_car", id, ev.Car, "")
+				} else if ev.Car != "" {
+					sendCmd("ACT", "ride_in", id, ev.Car, "") // (2.2.45) a passenger
 				} else {
 					sendCmd("ACT", "goto", id, noID, fmt.Sprintf("%.1f,%.1f,%.1f", ev.CarX+float64(j)*1.5, ev.CarY, ev.CarZ))
 				}
 			}
 		}
 	}()
-	for i, id := range ev.IDs {
-		if i == 0 && ev.Car != "" {
-			sendCmd("ACT", "take_car", id, ev.Car, "")
-			go func(id string) {
-				time.Sleep(20 * time.Second)
-				a := rand.Float64() * 2 * math.Pi
-				sendCmd("ACT", "drive_car", id, noID, fmt.Sprintf("%.1f,%.1f,%.1f,10", ev.X+600*math.Cos(a), ev.Y+600*math.Sin(a), ev.Z))
-				time.Sleep(60 * time.Second)
-				sendCmd("ACT", "release", id, noID, "")
-			}(id)
-			continue
+	// (2.2.45) they leave by car, all of them: the one at the wheel and the rest as passengers, and it drives off
+	// once they're all in (at most 40 s). Before, only the first got in; the rest walked to it and wandered off.
+	if ev.Car != "" {
+		driver := ev.IDs[0]
+		if w := currentWorld(); w != nil {
+			if p, ok := w.ped(ev.Leader); ok && !p.Dead && !p.Down {
+				driver = ev.Leader
+			}
 		}
+		sendCmd("ACT", "take_car", driver, ev.Car, "")
+		for _, id := range ev.IDs {
+			if id != driver {
+				sendCmd("ACT", "ride_in", id, ev.Car, "")
+			}
+		}
+		go func() {
+			for t := 0; t < 40; t++ {
+				time.Sleep(time.Second)
+				w := currentWorld()
+				if w == nil {
+					continue
+				}
+				in := true
+				for _, id := range ev.IDs {
+					if p, ok := w.ped(id); ok && !p.Dead && !p.Down && !p.Veh {
+						in = false
+					}
+				}
+				if in && t >= 3 {
+					break
+				}
+			}
+			a := rand.Float64() * 2 * math.Pi
+			sendCmd("ACT", "drive_car", driver, noID, fmt.Sprintf("%.1f,%.1f,%.1f,10", ev.X+600*math.Cos(a), ev.Y+600*math.Sin(a), ev.Z))
+			time.Sleep(60 * time.Second)
+			for _, id := range ev.IDs {
+				sendCmd("ACT", "release", id, noID, "")
+			}
+		}()
+		return
+	}
+	for i, id := range ev.IDs {
 		sendCmd("ACT", "goto", id, noID, fmt.Sprintf("%.1f,%.1f,%.1f", ev.CarX+float64(i)*1.5, ev.CarY, ev.CarZ))
 		go func(id string) {
 			time.Sleep(30 * time.Second)
