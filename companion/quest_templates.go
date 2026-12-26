@@ -204,11 +204,15 @@ type intelShape struct {
 	Encounter bool // (2.2.36) the giver comes to the player: started on arrival, no text offer
 	InPerson  bool // (2.2.38) asked face to face: offered without a text, answered in conversation
 	Casual    bool // (2.2.39) a companion's small thing: no travel minimum, short; they never receive anything in it
+	FollowUp  bool // (2.2.48) what comes of a business visit's decision: from the visitor (not a contact), taken on at once
 }
 
 func (sh *intelShape) promptText() string {
 	if sh != nil && sh.Casual && len(sh.Blocks) == 0 {
 		return "\n" + casualQuestRule
+	}
+	if sh != nil && sh.FollowUp && len(sh.Blocks) == 0 {
+		return "\nTHIS JOB FOLLOWS A BUSINESS VISIT. What it's about (the next part of what was just agreed, in person): " + sh.Seed + "\nThe player has already agreed to it face to face: offer_text is what the giver says to them now, in a sentence or two (where to go, who to meet). 2 to 4 steps that send the player somewhere real and/or to meet someone (a new person in new_people is fine: the giver's boss, a buyer, a contact). No robbery, shootout or ambush as the job itself.\n"
 	}
 	if sh == nil || len(sh.Blocks) == 0 {
 		return ""
@@ -228,6 +232,9 @@ func (sh *intelShape) promptText() string {
 	b.WriteString("Write the story (title, why, their text, each step's description) so these steps, in this order, are the whole job and make sense one after the other.\n")
 	if sh.Casual {
 		b.WriteString(casualQuestRule)
+	}
+	if sh.FollowUp {
+		b.WriteString("This job FOLLOWS a business visit the player just had in person, and they've already agreed to what comes next: offer_text is what the giver says to them now, face to face, in a sentence or two (where to go, who to meet). The steps send the player somewhere real and/or to meet someone (a new person is fine: the giver's boss, a buyer, a contact). No robbery, shootout or ambush as the job itself.\n")
 	}
 	if sh.Encounter {
 		b.WriteString("This one isn't texted: the giver COMES TO the player in person (the VisitPlayer step, actorId = the giver, purpose = exactly why, in a sentence they could say). offer_text is still needed but is never sent. The SpeakToNPC step's topic is that same purpose. EndVisit's actorId is the giver too.\n")

@@ -729,7 +729,7 @@ func handleGameLine(line []byte) {
 				go weaponHanded(w.From, uint32(w.Hash), w.OK, w.Parts)
 			}
 		}
-	case "spawned", "spawnedveh", "node", "pedsafe", "wpget", "exists", "mhash", "waypoint", "takecar", "paired", "outfit", "vlook", "haswpn", "interior", "pay", "clothls", "clothset", "metause": // (2.0.85) outfit, vlook, haswpn, interior: their replies were dropped
+	case "spawned", "spawnedveh", "node", "roadside", "pedsafe", "wpget", "exists", "mhash", "waypoint", "takecar", "paired", "outfit", "vlook", "haswpn", "interior", "pay", "clothls", "clothset", "metause": // (2.0.85) outfit, vlook, haswpn, interior: their replies were dropped
 		var v struct {
 			Req string `json:"req"`
 		}

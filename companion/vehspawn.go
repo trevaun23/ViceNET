@@ -107,6 +107,30 @@ func vehParkSpot(x, y, z, minD, maxD float64, purpose string, keep func(px, py f
 			if math.Hypot(rx+px*5-x, ry+py*5-y) > math.Hypot(rx-px*5-x, ry-py*5-y) {
 				sides = []float64{-1, 1} // the side nearer the destination first
 			}
+			// (2.2.48) the game's own kerb first: a fixed 4.6-7.4 m from the node was still in a lane on a wide road
+			// (business visitors parked in the middle of the road)
+			if sx, sy, sz, ok := roadSide(rx+px*5*sides[0], ry+py*5*sides[0], rz); ok {
+				ox, oy := sx-rx, sy-ry
+				od := math.Hypot(ox, oy)
+				if od >= 2.5 && od <= 16 && math.Abs(sz-rz) < 3 {
+					ux, uy := ox/od, oy/od
+					cx, cy := sx+ux*0.4, sy+uy*0.4 // a little more onto the kerb side
+					dd := math.Hypot(cx-x, cy-y)
+					if dd >= minD*0.7 && dd <= hi*1.2 && (keep == nil || keep(cx, cy)) && vsFree(cx, cy) && !vsInLane(cx, cy, sz) {
+						sd := 1.0
+						if ux*px+uy*py < 0 {
+							sd = -1
+						}
+						h := rh
+						if sd < 0 {
+							h = math.Mod(rh+180, 360)
+						}
+						sp := vehSpot{X: cx, Y: cy, Z: sz, H: h, KX: ux, KY: uy, Purpose: purpose, At: time.Now(), Why: fmt.Sprintf("at the game's roadside point, %.1f m off the node", od)}
+						vsReserve(sp)
+						return sp, true
+					}
+				}
+			}
 			for _, sd := range sides {
 				for _, off := range []float64{4.6, 5.8, 7.4} {
 					cx, cy := rx+px*off*sd, ry+py*off*sd

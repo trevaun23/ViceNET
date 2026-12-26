@@ -788,8 +788,10 @@ func kerbSpot(x, y, z float64) (float64, float64, float64, float64) {
 	if sp, ok := vehParkSpot(x, y, z, 25, 70, "business visitor", nil); ok {
 		return sp.X, sp.Y, sp.Z, sp.H
 	}
-	return x + 18, y + 18, z, 0
+	return x + 18, y + 18, z, noKerb // (2.2.48) nowhere safe: no car (it was put down here, often in the road)
 }
+
+const noKerb = -999 // kerbSpot's heading when no safe spot was found
 
 // onScreen (2.2.6): (x,y) is in front of the game camera, within its view and 250 m (walls aren't checked:
 // in front counts as seen).
@@ -954,7 +956,10 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 	life.stage("Spawning Vehicles")
 	life.CarsWanted = 1
 	// their car: a patrol car for the police (the game's police build on a road car), else one that fits them
-	if pick.Kind == "police_inquiry" {
+	if ch == noKerb {
+		docWrite("intel", "business event: no safe roadside spot for their car: they come on foot")
+	}
+	if pick.Kind == "police_inquiry" && ch != noKerb {
 		b := policeBuilds[rand.Intn(len(policeBuilds))]
 		if mk := modelKeyOf(b.model); mk != "" && (len(rtVehicles) == 0 || rtHas(mk)) {
 			if veh, err := spawnVehAt(mk, cx, cy, cz+0.3, ch); err == nil {
@@ -967,7 +972,7 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 			}
 		}
 	}
-	if ev.Car == "" {
+	if ev.Car == "" && ch != noKerb {
 		if mk := bizCarModel(pick.Kind); mk != "" {
 			if veh, err := spawnVehAt(mk, cx, cy, cz+0.3, ch); err == nil {
 				ev.Car = veh
@@ -993,6 +998,16 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 	ax, ay, az := cx+2.5, cy+1.5, cz
 	if rightHere {
 		ax, ay, az = hx, hy, hz
+	} else if ch == noKerb { // (2.2.48) no car: on foot, on the game's pavement near the place
+		if sx, sy, sz, _, ok := pedSafeSpot(x+6, y+6, z); ok {
+			ax, ay, az = sx, sy, sz
+		} else {
+			ax, ay, az = x+6, y+6, z
+		}
+	}
+	pedH := ch
+	if ch == noKerb {
+		pedH = 0
 	}
 	switch stage {
 	case "waiting":
@@ -1007,7 +1022,7 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 		}
 	}
 	for i := 0; i < pick.Count; i++ {
-		id, err := spawnPedAt(models[rand.Intn(len(models))], ax+float64(i)*0.9, ay+float64(i%2)*0.8, az+0.5, ch)
+		id, err := spawnPedAt(models[rand.Intn(len(models))], ax+float64(i)*0.9, ay+float64(i%2)*0.8, az+0.5, pedH)
 		if err != nil {
 			continue
 		}
@@ -1842,8 +1857,9 @@ Fit it to what the place really is and to the people there: their roles, what th
 It must be a COMPLETELY different idea from every visit above: different people, a different reason, a different opener. Never the same kind of group with the same kind of ask again. It can follow from what happened before AT THIS PLACE (a consequence of a fight, a deal or a no; someone sent by people from an earlier visit here; the inspector who got paid off back for more), or be something new. Every place is a separate business at its own address: a deal, a permit, a fight or a problem at one of his other places belongs to THAT place, never to this one. Only link this visit to something at another place when these visitors would really know about it AND have a good reason to come HERE, to a different address, about it (e.g. the same gang wants payback from the owner wherever they can find him); then the purpose and the opener must say plainly that it happened at that other place, by name. When in doubt, keep it about this place only. Only things that really happened above; don't make up earlier visits.
 Kinds (use one of these): %s.
 Answer only JSON: {"kind":"...","group":"who they are, short (e.g. 'three men from a rival crew')","count":2-4,"purpose":"why they came, specific, one sentence","talk_to":"player or employee","mood":"friendly | businesslike | tense | threatening","opener":"the first thing their leader says when they walk up, in their own voice, one or two sentences: they introduce themselves first (who they are, who they're with), then get to it","deal":"the money, if there is any, said plainly from %s's side: who pays whom, how much, for what (e.g. 'they pay %s $4,000 to film there' or '%s pays them $500 a week'), or 'none'","if_yes":"what happens if he agrees, plainly (e.g. 'he pays $500 and they leave the place alone this week')","if_no":"what they do right then if he refuses or tells them off (e.g. 'they beat him down and smash the front window', 'they leave and file the violation')","if_no_do":"attack | leave_angry | leave (a crew shaking him down attacks; officials and business people leave)","amount":0,"payer":"player | them | none","outcomes":[{"id":"accept","label":"what he does, short","description":"what happens then, plainly","money":"the money that moves, or ''","relationship":"how they see him after","business":"what it means for the place","follow_up":"what comes of it later, or ''"},{"id":"refuse",...},{"id":"negotiate",...only if haggling makes sense},{"id":"end","description":"what they do if he sends them off without an answer"}]}
-"outcomes": 2 to 4 of accept, refuse, negotiate, end, only the ones that mean something for this visit; accept and refuse must match if_yes and if_no.`,
-		playerName(), place, holds, strings.Join(staffLines, "\n"), playerName(), histText, tod, lean, nemNote, strings.Join(kinds, ", "), playerName(), playerName(), playerName())
+"outcomes": 2 to 4 of accept, refuse, negotiate, end, only the ones that mean something for this visit; accept and refuse must match if_yes and if_no.
+Make it more than a yes or a no: at least one of accept or refuse (both when it fits) has a "follow_up" that is a real next job for %s, a few sentences: going somewhere in Vice City, meeting someone (their boss, a buyer, a contact, a witness, a rival), picking something up or dropping it off, being somewhere at a time (e.g. accept: "meet their boss Rafi at the marina tonight to shake on it and hand over the first envelope"; refuse: "they say their boss will want to hear it himself: he's waiting at a bar in Little Haiti"). Real kinds of places, people with a reason to be there; no robberies, shootouts or ambushes as the job itself. follow_up is '' for an outcome that's simply over.`,
+		playerName(), place, holds, strings.Join(staffLines, "\n"), playerName(), histText, tod, lean, nemNote, strings.Join(kinds, ", "), playerName(), playerName(), playerName(), playerName())
 	// (2.1.62) the default model: the decisions one is a classifier on some setups ("choice: none") and errored
 	// (2.1.93) a plan of a kind that isn't this time's (trouble when it's good news, the same kind as the last
 	// visit) is asked for again once, saying so; if it still is, a stock one of this time's kinds is used
@@ -2005,6 +2021,13 @@ func bizVisitorNote(id string) []string {
 	// (2.2.10) both ways it can end, and what to do the moment it's decided
 	if ev.IfYes != "" || ev.IfNo != "" {
 		note += fmt.Sprintf(" How this ends, one of two ways: if %s agrees, %s (then use BizAgreed). If he refuses, stalls you off or tells you where to go, %s (then use BizRefused, right then: you don't keep asking, and you never just walk off like nothing happened).", playerName(), firstNonEmpty(ev.IfYes, "you get what you came for and go"), firstNonEmpty(ev.IfNo, "you leave unhappy"))
+		// (2.2.48) what each ending leads to: they say it, so the mission that follows is no surprise
+		if f := bizFollowFor(ev, "accept"); f != "" {
+			note += " If he agrees, it doesn't end here: " + f + " Tell him so when he agrees."
+		}
+		if f := bizFollowFor(ev, "refuse"); f != "" && ev.IfNoDo != "attack" {
+			note += " If he refuses, that isn't the end of it: " + f + " Tell him so."
+		}
 	}
 	if ev.Deal != "" && !strings.EqualFold(ev.Deal, "none") {
 		note += " The money, exactly: " + ev.Deal + ". Keep who pays whom straight in everything you say, and say it so it can't be heard the wrong way round."
@@ -2299,6 +2322,7 @@ func bizResolve(ev *bizEvent, yes bool, why string) string {
 		emitEvent("business_event", map[string]any{"place": ev.Place, "group": ev.Group, "stage": "agreed"}, ev.Leader, "player",
 			EmitOpts{Text: fmt.Sprintf("At %s, %s agreed with %s: %s", ev.Place, playerName(), ev.Group, ev.IfYes), Importance: 3, TTL: 20 * time.Minute})
 		docWrite("intel", fmt.Sprintf("business event at %s: you agreed (%s): %s", ev.Place, why, ev.IfYes))
+		bizFollowUp(ev, true) // (2.2.48) what comes of it: a mission
 		return ev.Group + ": " + ev.IfYes
 	}
 	return bizResolveNo(ev, s, why)
@@ -2309,6 +2333,9 @@ func bizResolveNo(ev *bizEvent, s *Snapshot, why string) string {
 		addMemory(id, fmt.Sprintf("At %s, %s refused you (%s): %s.", ev.Place, playerName(), why, ev.IfNo))
 	}
 	docWrite("intel", fmt.Sprintf("business event at %s: you refused (%s): %s (%s)", ev.Place, why, ev.IfNo, ev.IfNoDo))
+	if ev.IfNoDo != "attack" {
+		bizFollowUp(ev, false) // (2.2.48) what comes of it: a mission (never after a beating)
+	}
 	if ev.IfNoDo == "attack" && s != nil {
 		ev.Hostile = true
 		style := "fists"

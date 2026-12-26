@@ -1,5 +1,15 @@
 # ViceNet changelog
 
+## 2.2.48
+
+**Business visitors park at the kerb.** Their car was placed a fixed 4.6–7.4 m from the middle of the road, which is still a lane on a wide road. ViceNet now asks the game for its own roadside point (the plugin's new `ROADSIDE` query) and parks there, facing along the road on that side. When no safe spot is found, they come on foot instead of their car being dropped at a random point, which was often in the road.
+
+**Business visits that go somewhere.** A visit's plan now gives at least one of accept or refuse a real next step. For example: meet their boss at the marina tonight to shake on it, take the first envelope to a contact, or hear it from the man himself at a bar.
+- The visitors say what comes next before you decide.
+- When the visit ends that way, the next step becomes a mission from the visit's leader, already accepted, since you agreed face to face. It uses real places and new people where needed, with the usual steps, map icons and notices.
+- If you're at your mission limit, it waits as an offer made in person.
+- A refusal that ends in a beating, or sending them off without an answer, has no follow-up.
+
 ## 2.2.47
 
 **"Put on a red dress" does it.** Debbie said twice that she'd change, and nothing happened. Two causes:
