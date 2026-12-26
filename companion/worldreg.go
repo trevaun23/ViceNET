@@ -55,6 +55,18 @@ type WRProperty struct {
 	CreatedAt         string   `json:"createdAt"`
 	Revision          int      `json:"revision"`
 	ProviderRemovedBy string   `json:"providerRemoved,omitempty"`
+	// (2.2.58) how the owner was set: procedural, player_confirmed, purchase:<questId>, mod:<name>, core
+	OwnershipSource string `json:"ownershipSource,omitempty"`
+	// (2.2.58) the businesses in the building (one building can have several; the player's business can rent)
+	Businesses []WRBusinessRef `json:"businesses,omitempty"`
+}
+
+// WRBusinessRef (2.2.58): a business operating in a property: who runs it (not the same as who owns the building).
+type WRBusinessRef struct {
+	ID        string `json:"businessId"`
+	Name      string `json:"name"`
+	Operator  string `json:"operatorId"` // "player" for the player's business
+	ManagerID string `json:"managerId,omitempty"`
 }
 
 // WROrg: any organization: government, department, party, campaign, corporation, gang, crew, institution.
@@ -219,6 +231,7 @@ type worldStore struct {
 	History     []WRHistory               `json:"history"`
 	Identified  map[string]string         `json:"identified"`  // ViceNet person -> the gang the game put them in (noted once)
 	EventQuests map[string]string         `json:"eventQuests"` // quest id -> the world event it is (political, government, property, gang)
+	FollowUps   map[string]*WRFollowUp    `json:"followUps"`   // (2.2.58) parent quest id -> the opportunity that came of it
 }
 
 var (
@@ -297,6 +310,9 @@ func fixMaps(st *worldStore) {
 	}
 	if st.EventQuests == nil {
 		st.EventQuests = map[string]string{}
+	}
+	if st.FollowUps == nil {
+		st.FollowUps = map[string]*WRFollowUp{}
 	}
 }
 

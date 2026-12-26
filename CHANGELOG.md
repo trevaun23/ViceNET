@@ -1,5 +1,181 @@
 # ViceNet changelog
 
+## 2.2.58
+
+**The World Registry now drives what happens, not just what people know.** Jobs, hangouts and business visits now use the registry's real owners, officials, organizations and properties.
+
+**What a job is told about depends on what it's about.** IntelEngine used to get the same nine offices for every job. Now it gets the records that fit the job:
+- a property job gets the property, its owner, who answers for it and the buildings around it;
+- a government job gets the offices nearest the giver;
+- a political job gets the parties' people;
+- an organization or gang job gets the giver's memberships and the gangs around them;
+- a business job gets your businesses' buildings;
+- a hangout gets the organiser's circle.
+
+The records are sent as references within a budget, so a job never carries the whole registry. The world-context API now returns the property there as references (owner ID, name and type, responsible person, manager, occupants, organizations, access, coordinates), sorted by distance with a stable tie-break. Every value is the one after mod and dashboard changes.
+
+**People from the registry are checked before anyone is made.** A "rec:" person can now be in any part of a job (any step's person, list of people, participants, locations). Every one is checked first, and only then are any made into full characters. So a job that names a dead or unknown person is sent back without making anyone.
+
+**Neighbouring buildings stay separate.** A named building now matches only a record of that name within 80 m at a fitting height. Two buildings next to each other used to become one record. Ties go to the lower ID.
+
+**Your business can rent its building.** 2.2.56 made every building your staff work in yours. Now:
+- The building keeps its registry owner, and your business is recorded as a business in it.
+- One building can hold several businesses.
+- You become the legal owner only when that's confirmed: from the dashboard, by a mod, or by a verified purchase.
+- Buildings 2.2.56 made yours automatically go back to their owner. A dashboard or mod change still wins.
+- People who know the place know who runs the business and who owns the building, and that the two aren't the same.
+
+**Each party's chair is in their own party.** The chairs used to get a party from the random split, so the Republican chair could be a Democrat. Older saves are repaired on load. A membership you or a mod set is left alone.
+
+**World events pick the right person.** Who an event is about is now drawn from everyone who fits, not the first office holder on the list. The draw is weighted by:
+- how they stand with you;
+- whether the giver knows them;
+- whether they live or work near the giver;
+- earlier jobs with you;
+- whether they're free.
+
+Dead, busy and hostile people are left out, and the same event doesn't come round again soon. Personal favours come only from people who know you well enough, using the relationship levels ViceNet already has. A job has to use the person it was given ("Use exactly them"), and the check comes after IntelEngine writes it. Its template, category, records and parent job are saved before it can start. A visit's start event is no longer lost when it starts before its record is saved, and each event goes out once.
+
+**18 new world events:**
+- Property:
+  - an introduction to a property investor;
+  - a property inspection;
+  - meeting your landlord;
+  - a commercial property viewing at an asking price;
+  - the purchase;
+  - a tour of an investor's properties.
+- Executive transport.
+- Business:
+  - a business associate introduction;
+  - meeting a company's head.
+- Government:
+  - a government contract;
+  - a community meeting;
+  - driving an official.
+- A political reception.
+- Organizations:
+  - a private meeting with an organization;
+  - an introduction to an organization;
+  - helping settle a dispute.
+- Social:
+  - following up with someone from an earlier job;
+  - checking on a friend.
+
+The 17 existing events are kept.
+
+**Buying a building only goes through with the money.** The viewing names an asking price. Answering "interested" means you agree to that price, and the sale becomes the next meeting with the same owner, open for 7 days. The building is yours only when the agreed amount was really paid to that owner in the sale (the payment record). It won't go through if:
+- you paid less;
+- the payment failed;
+- the owner changed in the meantime;
+- the agreement expired.
+
+It changes hands once, however many times the completion is seen. That one step can pay more than the usual $100,000 limit, because it's the price you agreed.
+
+**8 new mission templates**, in groups in the Mission Maker:
+- a personal assistant job;
+- an afternoon driver;
+- event preparation;
+- meeting a friend's contact;
+- a business referral;
+- helping with a move;
+- receiving an important guest;
+- checking a business location.
+
+The Mission Maker and the test tab can also bind a job to a person, a property or an organization from the registry.
+
+**What a job leads to.** When a meaningful job ends (a greeting doesn't count), its outcome is written on it. About 25% of them (Settings) become eligible for a related job later, offered at IntelEngine's next turn when the giver has nothing going with you. A failed job never leads to a good one. There's one follow-up per job, saved with the registry, so a reload can't offer it twice. Quest cards show:
+- the template;
+- the category;
+- the job it came from and the one it led to (click to open them);
+- the outcome;
+- the records it's about;
+- the agreed price.
+
+**15 new hangouts with the organiser's real people:**
+- meet the family;
+- a house party;
+- a poolside afternoon;
+- an upscale dinner;
+- a business networking dinner;
+- after-work drinks;
+- meet my friends;
+- a property owner's gathering;
+- a political reception;
+- a clubhouse hangout;
+- a double date;
+- shopping and lunch;
+- a birthday;
+- friends at the beach;
+- introduce me to your circle.
+
+Each one is offered only when the organiser has what it needs:
+- family on record;
+- coworkers;
+- a host with a place;
+- their organization;
+- seeing you (for the double date);
+- a real birthday today;
+- close enough to you.
+
+When a template doesn't fit, the dashboard says why. The people are ones they really know, in this order: family, coworkers, their organization, friends, people from earlier hangouts. Someone new comes only when nobody fits and the template allows it (Settings). A registered property can be the venue when it's open to the public, or when the host or the organiser owns, manages or lives there. A private home is never picked just for being near. The outing then uses exactly that place, and its ID goes on the job.
+
+**12 business visit scenarios with real people**, inside the usual visit (the same stages, decision, outcomes, quest and timeline):
+- a returning customer, or one who brings someone they know;
+- a private event booking;
+- a company client;
+- a department official needing a service;
+- the building's owner;
+- an investor;
+- a networking visit;
+- an employee's acquaintance;
+- an organization's representative;
+- a complaint;
+- an official's courtesy call.
+
+The visitor is that real person, brought in as themselves (in their own car when they have one). A scenario whose person doesn't exist isn't offered:
+- a returning customer needs someone kept on record who has been there;
+- a complaint needs a bad experience on record;
+- the owner's visit doesn't happen when you own the building.
+
+People who came to talk never attack on a no. Bookings, investor visits and courtesy calls take no money at the visit. About 30% of the daily visits are a scenario when one fits.
+
+**Dashboard:**
+- World Registry > Events:
+  - filters by kind;
+  - giver, person, property and organization selectors;
+  - Generate and send offer, Start now, and Preview selection. The preview shows what would be picked, with no IntelEngine call and nobody made.
+  - the follow-ups list.
+- Hangouts:
+  - kind filter;
+  - "which fit them?";
+  - host and venue selectors;
+  - Random eligible hangout;
+  - Preview people and venue.
+- Business visits:
+  - pick the business, the scenario (or a plain kind), the visitor and the organization;
+  - Initiate, Preview, and Cancel the planned visit there;
+  - each card shows the visitors with their jobs, the organization, the building, the live stage, people and cars expected and made, the outcomes, the choice made, the quest, any blocker, and the timeline.
+- Settings: the follow-up share, and whether hangouts may bring someone new.
+
+**People bring up what they really have.** Now and then, and always when you ask ("introduce me to your friends", "know anyone who owns property?"), people can mention real things: a friend's place, their family, someone they know in business, their organization's people. What they can mention depends on how well they know you. Mentioning it isn't a plan: if you want it, the usual hangout and invitation actions make it real.
+
+**For mods:** quest events now carry:
+- templateId;
+- category;
+- parentQuestId;
+- giverId;
+- participantIds;
+- propertyIds;
+- organizationIds;
+- outcome.
+
+The quest API shows the continuity. New endpoints are listed in the API docs.
+
+Not done or limited:
+- Walk-in customers aren't kept people, so a "returning customer" is only someone ViceNet keeps who remembers being there.
+- Property prices are ViceNet's own, set by type and area, not the game's.
+- Nothing here is tested in game yet.
+
 ## 2.2.57
 
 **A fight that's over is over.** After the fight at Rico's, the game left combat flags on: on you, on your staff, on the people who ran. ViceNet took each of those as a fight still going on, and they kept each other going:

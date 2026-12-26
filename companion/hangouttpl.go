@@ -41,6 +41,22 @@ var hangoutTemplates = []hangoutTemplate{
 	{"meet_the_crew", "Meet the crew", "drinks", "outing", []string{"MeetGroup", "IntroduceNPCs", "SpendTimeTogether"}, "The organiser's friends are out somewhere: meet the group, bring two of them together who should know each other (the IntroduceNPCs step: the organiser and a friend, or two friends), then drinks together."},
 	{"chill_session", "Chill session", "relax", "short", []string{"MeetGroup", "SpendTimeTogether"}, "Nothing planned: meet somewhere relaxed (a park, a bench by the water, a lounge) and just hang out."},
 	{"celebration", "Celebration", "dining", "celebration", []string{"CollectParticipants", "SpendTimeTogether", "SpendTimeTogether", "DropOffParticipants"}, "Something to celebrate (a birthday, a new job, a win): pick them up, a proper dinner, then drinks or a club, then home."},
+	// (2.2.58) with the people the organiser really has: family, friends, coworkers, their organization, a host's property
+	{"meet_the_family", "Meet the family", "family", "outing", []string{"CollectParticipants", "MeetGroup", "SpendTimeTogether", "DropOffParticipants"}, "The organiser wants the player to meet their family (the family members listed, nobody made up): pick the organiser up, meet the family at the venue, spend about 120 game minutes together, then take everyone who needs it home."},
+	{"house_party", "House party", "private_party", "extended", []string{"CollectParticipants", "MeetGroup", "SpendTimeTogether", "DropOffParticipants"}, "A friend of the organiser's (the host listed) is having people over at their place: pick up the guests, meet the host there, spend about 180-240 game minutes with everyone, then take people home. Outside the host's place is the meeting point; nobody walks into a building the game has no inside for."},
+	{"poolside_afternoon", "Poolside afternoon", "private_relaxation", "outing", []string{"MeetGroup", "SpendTimeTogether"}, "A relaxed afternoon at a hotel, a leisure spot or the host's place (only where they've really invited the player, or it's open to the public): meet the host and their guests and spend about 120-180 game minutes there. Nobody has to swim, and no pool is mentioned unless the place is known for one."},
+	{"upscale_dinner", "Upscale dinner", "dining", "outing", []string{"CollectParticipants", "MeetGroup", "PurchaseRefreshments", "SpendTimeTogether", "DropOffParticipants"}, "A dinner somewhere nicer than usual with the organiser's friends or associates: pick up whoever's being collected, meet the others at the restaurant, order food or drinks, stay about 90-120 game minutes, then take people home."},
+	{"business_networking_dinner", "Business networking dinner", "professional_social", "extended", []string{"MeetGroup", "IntroduceNPCs", "PurchaseRefreshments", "SpendTimeTogether"}, "A business contact's dinner with people who really are in business (the business people, owners and investors listed): meet the group, introduce two of them who should know each other, order, and spend about 120-180 game minutes together."},
+	{"after_work_drinks", "After-work drinks", "drinks", "outing", []string{"MeetGroup", "PurchaseRefreshments", "SpendTimeTogether"}, "Drinks with the organiser's real coworkers after their shift, at a bar, restaurant or lounge: meet up, get drinks, spend about 90-120 game minutes together."},
+	{"meet_my_friends", "Meet my friends", "social", "outing", []string{"CollectParticipants", "MeetGroup", "SpendTimeTogether", "PurchaseRefreshments", "DropOffParticipants"}, "The organiser wants the player to meet their friends (the friends listed, not a new group of strangers): pick up who's being collected, meet the rest, relax together, get something to eat or drink, then take people home."},
+	{"property_owner_gathering", "Property owner's gathering", "private_social", "extended", []string{"GoToLocation", "MeetGroup", "SpendTimeTogether"}, "A property owner the organiser knows (listed) has people round at one of their own properties: go there, meet the group outside or in the part open to guests, and spend time together."},
+	{"political_reception", "Political reception", "professional_social", "extended", []string{"GoToLocation", "MeetGroup", "IntroduceNPCs", "SpendTimeTogether"}, "A private reception with real office holders and party people (only the ones in WORLD RECORDS: nobody new in office): go to the venue, meet the group, introduce two people who should meet, spend time there. No pay."},
+	{"clubhouse_hangout", "Clubhouse hangout", "organization_social", "extended", []string{"GoToLocation", "MeetGroup", "SpendTimeTogether"}, "Someone the organiser's organization knows invites the player to spend time with their people at their usual spot (listed): go there, meet them, hang out. A social visit, not trouble."},
+	{"double_date", "Double date", "dining", "outing", []string{"CollectParticipants", "MeetGroup", "PurchaseRefreshments", "SpendTimeTogether", "DropOffParticipants"}, "The player and the organiser (who are seeing each other) meet another real couple (listed) for dinner or drinks: pick the organiser up, meet the other couple, order, spend time together, then home."},
+	{"shopping_and_lunch", "Shopping and lunch", "shopping", "outing", []string{"CollectParticipants", "SpendTimeTogether", "PurchaseRefreshments", "DropOffParticipants"}, "Pick the organiser up, browse a real shopping area together, then lunch somewhere nearby, then home. Buying clothes isn't needed."},
+	{"birthday_party", "Birthday celebration", "celebration", "celebration", []string{"CollectParticipants", "MeetGroup", "SpendTimeTogether", "SpendTimeTogether", "DropOffParticipants"}, "A real birthday (whose is given below) with their friends: pick up who's being collected, meet the rest, dinner or a gathering first, then a second place, then everyone home."},
+	{"beach_with_friends", "Friends at the beach", "beach", "extended", []string{"CollectParticipants", "MeetGroup", "SpendTimeTogether", "PurchaseRefreshments", "DropOffParticipants"}, "A group day at a real beach: pick up friends, meet more of them there, spend about 180 game minutes together, get drinks or snacks, then take everyone home."},
+	{"social_circle_intro", "Introduce me to your circle", "social", "outing", []string{"MeetGroup", "IntroduceNPCs", "SpendTimeTogether"}, "The organiser brings the player into their circle (friends, coworkers or their organization's people, listed): meet the group, bring two of them together who don't know each other yet (IntroduceNPCs: two of the people listed), then time together."},
 }
 
 func hangoutTemplateByID(id string) (hangoutTemplate, bool) {
@@ -52,6 +68,8 @@ func hangoutTemplateByID(id string) (hangoutTemplate, bool) {
 	return hangoutTemplate{}, false
 }
 
+// randomHangoutTemplate: any template (kept for callers with no organiser). randomHangoutTemplateFor picks one
+// that fits a particular organiser (2.2.58).
 func randomHangoutTemplate() (hangoutTemplate, bool) {
 	if len(hangoutTemplates) == 0 {
 		return hangoutTemplate{}, false
@@ -79,6 +97,12 @@ func checkHangoutTemplates() error {
 
 // planHangoutFromDashboard: mode "start" (it's on now) or "invite" (they text you an invitation).
 func planHangoutFromDashboard(orgID, tpl, activity, prefs, mode string, friends []string) (*hangoutPlan, error) {
+	return planHangoutFromDashboardAt(orgID, tpl, activity, prefs, mode, friends, "", "")
+}
+
+// planHangoutFromDashboardAt (2.2.58): with a registered property as the venue and a host (both optional),
+// checked against the template's needs before anything is written.
+func planHangoutFromDashboardAt(orgID, tpl, activity, prefs, mode string, friends []string, hostID, propID string) (*hangoutPlan, error) {
 	g, ok := apiPerson(orgID)
 	if !ok || g.Key == "" {
 		return nil, errors.New("no such person")
@@ -100,15 +124,37 @@ func planHangoutFromDashboard(orgID, tpl, activity, prefs, mode string, friends 
 			people = append(people, firstNonEmpty(p.VNID, p.Key))
 		}
 	}
+	hostKey := ""
+	if hostID != "" {
+		h, ok := apiPerson(hostID)
+		if !ok || h.Key == "" || h.Deceased {
+			return nil, errors.New("no living host " + hostID)
+		}
+		hostKey = h.Key
+	}
 	switch tpl {
 	case "random":
-		if t, ok := randomHangoutTemplate(); ok {
+		if t, ok := randomHangoutTemplateFor(g); ok { // (2.2.58) one that fits the organiser
 			tpl = t.ID
+		} else {
+			return nil, errors.New("no hangout template fits " + g.Name + " now")
 		}
 	case "":
 	default:
 		if _, ok := hangoutTemplateByID(tpl); !ok {
 			return nil, errors.New("no such template: " + tpl)
+		}
+	}
+	if t, ok := hangoutTemplateByID(tpl); ok || propID != "" { // (2.2.58) its needs, checked
+		c := hangoutCircle(g)
+		why := ""
+		if ok {
+			why = hangoutTemplateOK(t, g, c, hostKey, propID)
+		} else {
+			why = hangoutVenueOK(propID, g, hostKey, c)
+		}
+		if why != "" {
+			return nil, errors.New(why)
 		}
 	}
 	if t, ok := hangoutTemplateByID(tpl); ok && activity == "" {
@@ -118,6 +164,7 @@ func planHangoutFromDashboard(orgID, tpl, activity, prefs, mode string, friends 
 	p := newHangoutPlan(g, text, activity, prefs, people)
 	hgMu.Lock()
 	p.Template = tpl
+	p.PropertyID, p.HostKey = propID, hostKey
 	p.Phone = !organiserNearPlayer(g)
 	if mode == "invite" {
 		p.Why, p.Phone = "npc:dashboard", true
@@ -174,7 +221,40 @@ func hangoutPlansView() []hangoutPlanView {
 
 func apiHangouts(h func(string, func(http.ResponseWriter, *http.Request))) {
 	h("GET /api/v1/hangouts", func(w http.ResponseWriter, r *http.Request) {
-		ok(w, map[string]any{"templates": hangoutTemplates, "plans": hangoutPlansView(), "templates_ok": checkHangoutTemplates() == nil})
+		// (2.2.58) each template with its dashboard category and what it needs; with ?organizer= whether it fits them
+		var g NPC
+		var c hgCircle
+		hasOrg := false
+		if o := r.URL.Query().Get("organizer"); o != "" {
+			if n, found := apiPerson(o); found && n.Key != "" {
+				g, c, hasOrg = n, hangoutCircle(n), true
+			}
+		}
+		var ts []map[string]any
+		for _, t := range hangoutTemplates {
+			m := map[string]any{"id": t.ID, "name": t.Name, "activity": t.Activity, "tier": t.Tier, "steps": t.Steps, "seed": t.Seed, "category": hangoutCategory(t), "needs": hangoutReqs[t.ID]}
+			if hasOrg {
+				why := hangoutTemplateOK(t, g, c, "", "")
+				m["eligible"], m["reason"] = why == "", why
+			}
+			ts = append(ts, m)
+		}
+		ok(w, map[string]any{"templates": ts, "plans": hangoutPlansView(), "templates_ok": checkHangoutTemplates() == nil})
+	})
+	h("POST /api/v1/hangouts/preview", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Organizer  string `json:"organizer"`
+			Template   string `json:"template"`
+			HostID     string `json:"hostId"`
+			PropertyID string `json:"propertyId"`
+		}
+		_ = readJSON(r, &in)
+		out, err := hangoutPreview(in.Organizer, in.Template, in.HostID, in.PropertyID)
+		if err != nil {
+			fail(w, 409, err.Error())
+			return
+		}
+		ok(w, out)
 	})
 	h("POST /api/v1/hangouts", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -183,7 +263,9 @@ func apiHangouts(h func(string, func(http.ResponseWriter, *http.Request))) {
 			Activity     string   `json:"activity"`
 			Participants []string `json:"participants"`
 			Preferences  string   `json:"preferences"`
-			Mode         string   `json:"mode"` // start | invite
+			Mode         string   `json:"mode"`       // start | invite
+			PropertyID   string   `json:"propertyId"` // (2.2.58) a registered property as the venue
+			HostID       string   `json:"hostId"`     // (2.2.58) whose gathering it is
 		}
 		if readJSON(r, &in) != nil || strings.TrimSpace(in.Organizer) == "" {
 			fail(w, 400, `{"organizer": "a person", "mode": "start" | "invite", "template": "id" | "random" | "", "activity", "participants": [...], "preferences"}`)
@@ -196,7 +278,7 @@ func apiHangouts(h func(string, func(http.ResponseWriter, *http.Request))) {
 			fail(w, 409, "Missions & Hangouts are turned off")
 			return
 		}
-		p, err := planHangoutFromDashboard(in.Organizer, in.Template, strings.TrimSpace(in.Activity), strings.TrimSpace(in.Preferences), in.Mode, in.Participants)
+		p, err := planHangoutFromDashboardAt(in.Organizer, in.Template, strings.TrimSpace(in.Activity), strings.TrimSpace(in.Preferences), in.Mode, in.Participants, in.HostID, in.PropertyID)
 		if err != nil {
 			fail(w, 409, err.Error())
 			return
@@ -355,6 +437,21 @@ func hangoutPlacesIn(places []Place, g NPC, p *hangoutPlan) (area string, list [
 // hangoutPlacesText: the places paragraph for the planning call.
 func hangoutPlacesText(g NPC, p *hangoutPlan) string {
 	area, list, kinds := hangoutPlaces(g, p)
+	if vp := hangoutVenuePlaces(g, p); len(vp) > 0 { // (2.2.58) the registered venues that can host it, first
+		var rest []Place
+		for _, x := range list {
+			dup := false
+			for _, v := range vp {
+				if strings.EqualFold(v.Name, x.Name) {
+					dup = true
+				}
+			}
+			if !dup {
+				rest = append(rest, x)
+			}
+		}
+		list = append(vp, rest...)
+	}
 	if len(list) == 0 {
 		return ""
 	}

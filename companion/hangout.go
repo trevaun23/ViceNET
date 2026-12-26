@@ -86,6 +86,8 @@ type hangoutPlan struct {
 	When         string // the time they named, if any
 	Template     string // (2.2.41) a hangout template's id
 	PreAgreed    bool   // the player said yes before it was written
+	PropertyID   string // (2.2.58) the registered property agreed as the venue
+	HostKey      string // (2.2.58) whose place / gathering it is
 }
 
 var (
@@ -204,6 +206,7 @@ func hangoutExtra(g NPC, p *hangoutPlan) string {
 	if t, ok := hangoutTemplateByID(p.Template); ok {
 		fmt.Fprintf(&b, "- SHAPE (a template, %q): exactly these steps, in this order: %s. What it's about: %s\n", t.Name, strings.Join(t.Steps, ", "), t.Seed)
 	}
+	b.WriteString(hangoutWorldText(g, p)) // (2.2.58) their real people and venues
 	return b.String()
 }
 
@@ -358,6 +361,9 @@ func parseHangoutQuest(out string, g NPC, p *hangoutPlan) (*Quest, error) {
 		return nil, fmt.Errorf("%d steps: a hangout has 1 to 5", len(q.Objectives))
 	}
 	if err := hangoutPlaceCheck(g, p, q); err != nil { // (2.2.42) where they said
+		return nil, err
+	}
+	if err := hangoutVenueCheck(p, q); err != nil { // (2.2.58) the agreed venue, and the properties on the quest
 		return nil, err
 	}
 	if t, ok := hangoutTemplateByID(p.Template); ok {
@@ -1369,7 +1375,7 @@ func friendInvite(g NPC) {
 	p := newHangoutPlan(g, "(you're inviting "+playerName()+" by text: "+idea+")", "", "", nil)
 	hgMu.Lock()
 	p.Why, p.Phone = "npc:invite", true
-	if t, ok := randomHangoutTemplate(); ok && rand.Intn(2) == 0 { // half the time a ready shape, for variety
+	if t, ok := randomHangoutTemplateFor(g); ok && rand.Intn(2) == 0 { // half the time a ready shape, for variety; (2.2.58) one that fits them
 		p.Template = t.ID
 	}
 	hgMu.Unlock()

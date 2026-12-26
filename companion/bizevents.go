@@ -205,6 +205,13 @@ type bizPick struct {
 	Payer   string `json:"payer,omitempty"`    // (2.2.10) player | them | none
 	// (2.2.41) the ways it can end, in the same plan (one IntelEngine call): accept, refuse, negotiate, end
 	Outcomes []bizOutcome `json:"outcomes,omitempty"`
+	// (2.2.58) a scenario with real people: the scenario, the ViceNet people who come (the leader first), the
+	// building and organization it's about, and the leader's own car
+	Scenario    string   `json:"scenario,omitempty"`
+	VisitorKeys []string `json:"visitorKeys,omitempty"`
+	PropertyID  string   `json:"propertyId,omitempty"`
+	OrgID       string   `json:"organizationId,omitempty"`
+	CarMK       string   `json:"carMk,omitempty"`
 }
 
 var (
@@ -552,7 +559,12 @@ func bizTick(s *Snapshot) {
 			}
 			at := lo + rand.Intn(hi-lo)
 			go func(name string, x, y, z float64, at int, pday string) {
-				pick, err := planBiz(name, "", fmt.Sprintf("%02d:%02d", at/60, at%60))
+				tod := fmt.Sprintf("%02d:%02d", at/60, at%60)
+				pick, ok := bizRandomScenario(name, tod) // (2.2.58) sometimes a scenario with real people
+				var err error
+				if !ok {
+					pick, err = planBiz(name, "", tod)
+				}
 				if err != nil {
 					docWrite("intel", "business event at "+name+" not planned: "+err.Error())
 					return
@@ -944,7 +956,7 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 		}
 	}
 	models := bizModels(pick.Kind)
-	if len(models) == 0 {
+	if len(models) == 0 && pick.Count > len(pick.VisitorKeys) {
 		return nil, fmt.Errorf("no people models known yet for that")
 	}
 	cx, cy, cz, ch := kerbSpot(x, y, z)
@@ -993,6 +1005,11 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 				}
 				sendCmd("VFIT", veh, "-", "-", fmt.Sprintf("%08x", b.preset), strings.Join(parts, ","))
 			}
+		}
+	}
+	if ev.Car == "" && ch != noKerb && pick.CarMK != "" { // (2.2.58) the visitor's own car
+		if veh, err := spawnVehAt(pick.CarMK, cx, cy, cz+0.3, ch); err == nil {
+			ev.Car = veh
 		}
 	}
 	if ev.Car == "" && ch != noKerb {
@@ -1045,7 +1062,25 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 		}
 	}
 	for i := 0; i < pick.Count; i++ {
-		id, err := spawnPedAt(models[rand.Intn(len(models))], ax+float64(i)*0.9, ay+float64(i%2)*0.8, az+0.5, pedH)
+		var id string
+		var err error
+		if i < len(pick.VisitorKeys) { // (2.2.58) a real person comes as themselves
+			n, ok := personaByKey(pick.VisitorKeys[i])
+			if !ok || n.Deceased {
+				life.mark("Visitor missing: " + pick.VisitorKeys[i])
+				continue
+			}
+			id, err = spawnPersonAt(n, ax+float64(i)*0.9, ay+float64(i%2)*0.8, az+0.5, pedH)
+			if err == nil {
+				linkEntity(n.Key, id)
+				withNPC(n.Key, func(x *NPC) { x.Despawned = false })
+			}
+		} else {
+			if len(models) == 0 {
+				continue
+			}
+			id, err = spawnPedAt(models[rand.Intn(len(models))], ax+float64(i)*0.9, ay+float64(i%2)*0.8, az+0.5, pedH)
+		}
 		if err != nil {
 			continue
 		}

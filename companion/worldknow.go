@@ -16,6 +16,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"math/rand"
 	"regexp"
 	"sort"
 	"strings"
@@ -52,6 +53,12 @@ func worldNotes(n NPC, target string) []string {
 		}
 		if gangTopicRe.MatchString(said) {
 			out = append(out, worldGangNote(n)...)
+		}
+	}
+	// (2.2.58) real opportunities they could bring up: when asked, and now and then otherwise (one in eight lines)
+	if target == "player" {
+		if asked := said != "" && opportunityAskRe.MatchString(said); asked || rand.Intn(8) == 0 {
+			out = append(out, worldOpportunityNote(n, asked)...)
 		}
 	}
 	return out
@@ -298,6 +305,23 @@ func worldPropertyNote(n NPC) []string {
 	default:
 		b.WriteString("You don't know who owns it: say so (\"no idea\", or a guess you call a guess).")
 	}
+	if len(p.Businesses) > 0 && (local || insider) { // (2.2.58) who runs the business(es) there, not who owns the building
+		var bits []string
+		for _, bz := range p.Businesses {
+			who := ""
+			if bz.Operator == "player" {
+				who = playerName()
+			} else if v, ok := actorViewLocked(bz.Operator); ok {
+				who = v.Name
+			}
+			if who != "" {
+				bits = append(bits, bz.Name+" is run by "+who)
+			}
+		}
+		if len(bits) > 0 {
+			b.WriteString(" " + strings.Join(bits, "; ") + " (running a business there is not owning the building).")
+		}
+	}
 	if p.OccupyingOrgID != "" && (local || n.Police) {
 		if o := wr.Orgs[p.OccupyingOrgID]; o != nil {
 			fmt.Fprintf(&b, " %s uses the place (that's not the same as owning it).", o.Name)
@@ -493,208 +517,127 @@ func uniqStrings(l []string) []string {
 
 // ---------------------------------------------------------------- World Context Query Service
 
-// worldContext: the records that matter at a spot (and for one person), for IntelEngine and mods: the property
-// there, its owner, who manages it, who's responsible, the property owners and organizations around, the gangs
-// with influence, and that person's own memberships. Only what's relevant, never the whole registry.
-func wrContext(x, y float64, actor string, radius float64) map[string]any {
-	worldEnsure()
-	if radius <= 0 {
-		radius = 150
-	}
-	out := map[string]any{}
-	pl, d := nearestPlace(x, y)
-	if pl.Name != "" && d < 80 {
-		if p, ok := propertyAt(pl.X, pl.Y, pl.Name, 40); ok {
-			wrMu.Lock()
-			out["locationId"] = p.ID
-			out["property"] = p
-			out["propertyOwner"] = ownerWordsLocked(p)
-			if o := wr.Orgs[p.ManagedBy]; o != nil {
-				out["managingOrganization"] = o.Name
-			}
-			if v, ok := actorViewLocked(p.ResponsibleID); ok {
-				out["responsibleOfficial"] = v
-			}
-			wrMu.Unlock()
-		}
-	}
-	wrMu.Lock()
-	defer wrMu.Unlock()
-	var owners, pol []map[string]any
-	for _, p := range wr.Props {
-		if math.Hypot(p.X-x, p.Y-y) > radius {
-			continue
-		}
-		var e WRProperty
-		effectiveLocked("property", p.ID, &e)
-		owners = append(owners, map[string]any{"propertyId": e.ID, "name": e.Name, "ownerType": e.OwnerType, "owner": ownerWordsLocked(e)})
-		if o := wr.Orgs[e.OwnerID]; o != nil && (o.Type == "political_party" || o.Type == "political_campaign" || o.Type == "political_committee") {
-			pol = append(pol, map[string]any{"organizationId": o.ID, "name": o.Name, "propertyId": e.ID})
-		}
-		if len(owners) >= 8 {
-			break
-		}
-	}
-	out["relevantPropertyOwners"] = orEmptyMaps(owners)
-	out["nearbyPoliticalOrganizations"] = orEmptyMaps(pol)
-	var gangs []map[string]any
-	for _, t := range wr.Terrs {
-		if t.R > 0 && math.Hypot(t.X-x, t.Y-y) <= t.R+radius {
-			if o := wr.Orgs[t.OrgID]; o != nil {
-				gangs = append(gangs, map[string]any{"organizationId": o.ID, "name": o.Name, "territoryId": t.ID, "kind": t.Kind, "influence": t.Influence})
-			}
-		}
-	}
-	out["territories"] = orEmptyMaps(gangs)
-	if actor != "" {
-		ids := map[string]bool{actor: true}
-		var np *NPC
-		if n, ok := apiPerson(actor); ok {
-			np = &n
-			for _, x := range actorIDsForVNLocked(n.VNID) {
-				ids[x] = true
-			}
-		}
-		out["affiliations"] = affiliationsOfLocked(ids, np)
-		out["offices"] = officesOfLocked(ids)
-	}
-	return out
-}
-
-func orEmptyMaps(l []map[string]any) []map[string]any {
-	if l == nil {
-		return []map[string]any{}
-	}
-	return l
-}
-
-// ---------------------------------------------------------------- IntelEngine
-
-// intelWorldSection: the registry records a job may use, short: the top offices, the giver's own memberships,
-// the property and gangs around the giver's places. People here can be in steps as "rec:<id>".
-func intelWorldSection(g NPC) string {
-	if !C().WorldRegistry {
-		return ""
-	}
-	worldEnsure()
-	wrMu.Lock()
-	defer wrMu.Unlock()
-	var lines []string
-	add := func(s string) {
-		if len(lines) < 12 {
-			lines = append(lines, s)
-		}
-	}
-	person := func(id string) string {
-		v, ok := actorViewLocked(id)
-		if !ok || v.Dead {
-			return ""
-		}
-		ref := id
-		if v.VN != "" {
-			ref = v.VN
-		} else {
-			ref = "rec:" + id
-		}
-		s := v.Name + " (" + ref + ")"
-		if p := partyOfLocked(id); p != "" {
-			s += ", " + p
-		}
-		return s
-	}
-	for _, id := range []string{"office_leonida_governor", "office_vc_mayor", "office_vc_deputy_mayor", "office_vc_council_1", "office_state_senator_vc_1", "office_party_rep_chair", "office_party_dem_chair", "office_dir_revenue", "office_vc_planning_dir"} {
-		var e WROffice
-		if effectiveLocked("government_office", id, &e) && e.HolderID != "" {
-			if p := person(e.HolderID); p != "" {
-				s := "- " + e.Title + ": " + p
-				if pr := wr.Props[e.PropertyID]; pr != nil {
-					s += "; office: " + pr.Name
-				}
-				add(s)
-			}
-		}
-	}
-	ids := map[string]bool{}
-	for _, x := range actorIDsForVNLocked(g.VNID) {
-		ids[x] = true
-	}
-	for _, a := range affiliationsOfLocked(ids, &g) {
-		var o WROrg
-		if effectiveLocked("organization", a.OrgID, &o) {
-			s := fmt.Sprintf("- %s is in %s (%s)", g.Name, o.Name, firstNonEmpty(a.Role, "member"))
-			if o.LeaderID != "" && !ids[o.LeaderID] {
-				if p := person(o.LeaderID); p != "" {
-					s += "; led by " + p
-				}
-			}
-			add(s)
-		}
-	}
-	for _, o := range wr.Orgs {
-		if !isGangType(o.Type) || o.LeaderID == "" {
-			continue
-		}
-		for _, t := range wr.Terrs {
-			if t.OrgID != o.ID {
-				continue
-			}
-			if a := homeOf(g); a != nil && math.Hypot(a.X-t.X, a.Y-t.Y) < t.R+600 {
-				if p := person(o.LeaderID); p != "" {
-					add("- " + o.Name + " (a gang around " + t.District + "): led by " + p)
-				}
-				break
-			}
-		}
-	}
-	if len(lines) == 0 {
-		return ""
-	}
-	return "\nWORLD RECORDS (real: these office holders and organizations are the only ones; never invent another office holder, party official or gang leader). Someone here can be in a step by the ID in brackets (\"rec:...\" becomes a real person for it); they have no home or work on record, so their step needs a \"locationKey\" to a place from PLACES (their office, when it's listed there):\n" + strings.Join(lines, "\n") + "\n"
-}
-
 var recRefRe = regexp.MustCompile(`^rec:([A-Za-z0-9_\-]+)$`)
 
-// worldResolveRecRefs: "rec:<actor>" in a job's steps becomes the real person (made now if they were only a
-// record). An unknown one is an error the writer fixes.
-func worldResolveRecRefs(q *Quest) error {
-	var err error
-	ids := map[string]string{}
-	swap := func(v any) any {
-		s, ok := v.(string)
-		if !ok {
-			return v
-		}
-		m := recRefRe.FindStringSubmatch(strings.TrimSpace(s))
-		if m == nil {
-			return v
-		}
-		if vn := ids[m[1]]; vn != "" {
-			return vn
-		}
-		vn, e := wrResolveActor(m[1], "the job "+q.Title)
-		if e != nil {
-			err = fmt.Errorf("%s isn't a person in WORLD RECORDS (%v): use one listed there", s, e)
-			return v
-		}
-		ids[m[1]] = vn
-		return vn
-	}
+// questActorRefs (2.2.58): every place a job names a person: each step's params (actorId, otherId, ownerId,
+// passengerId and any other "...Id" or list of them), the participants, and the people locations belong to. Only
+// those: never free text.
+func questActorRefs(q *Quest, visit func(get func() any, set func(any))) {
 	for _, o := range q.Objectives {
 		if o == nil {
 			continue
 		}
-		for k, v := range o.Params {
-			o.Params[k] = swap(v)
+		for k := range o.Params {
+			k := k
+			lk := strings.ToLower(k)
+			if !(strings.HasSuffix(lk, "id") || strings.HasSuffix(lk, "ids") || lk == "participants" || lk == "people" || lk == "who") || lk == "locationkey" || lk == "questid" || lk == "itemid" {
+				continue
+			}
+			o := o
+			visit(func() any { return o.Params[k] }, func(v any) { o.Params[k] = v })
 		}
 	}
+	for i := range q.Participants {
+		i := i
+		visit(func() any { return q.Participants[i].ActorID }, func(v any) {
+			if s, ok := v.(string); ok {
+				q.Participants[i].ActorID = s
+			}
+		})
+	}
 	for _, l := range q.Locations {
-		if l != nil {
-			if s, ok := swap(l.ActorID).(string); ok {
+		if l == nil {
+			continue
+		}
+		l := l
+		visit(func() any { return l.ActorID }, func(v any) {
+			if s, ok := v.(string); ok {
 				l.ActorID = s
+			}
+		})
+	}
+}
+
+// worldResolveRecRefs: "rec:<actor>" in a job becomes the real person. (2.2.58) Every reference is checked first
+// (it exists, isn't dead or gone) and only then are the ones that need it made into full characters, so a bad
+// answer leaves nobody made for nothing.
+func worldResolveRecRefs(q *Quest) error {
+	var refs []string
+	collect := func(v any) {
+		switch t := v.(type) {
+		case string:
+			if m := recRefRe.FindStringSubmatch(strings.TrimSpace(t)); m != nil {
+				refs = append(refs, m[1])
+			}
+		case []any:
+			for _, x := range t {
+				if s, ok := x.(string); ok {
+					if m := recRefRe.FindStringSubmatch(strings.TrimSpace(s)); m != nil {
+						refs = append(refs, m[1])
+					}
+				}
 			}
 		}
 	}
-	return err
+	questActorRefs(q, func(get func() any, _ func(any)) { collect(get()) })
+	if len(refs) == 0 {
+		return nil
+	}
+	worldEnsure()
+	wrMu.Lock()
+	for _, id := range refs {
+		a := wr.Actors[id]
+		if a == nil {
+			wrMu.Unlock()
+			return fmt.Errorf("rec:%s isn't a person in WORLD RECORDS: use one listed there", id)
+		}
+		var e WRActor
+		effectiveLocked("actor", id, &e)
+		if e.Status == "dead" || e.Status == "left" {
+			wrMu.Unlock()
+			return fmt.Errorf("%s (rec:%s) is %s: they can't be in it", e.Name(), id, e.Status)
+		}
+		if e.ResolvedVN != "" {
+			if n, ok := personaByID(e.ResolvedVN); ok && n.Deceased {
+				wrMu.Unlock()
+				return fmt.Errorf("%s is dead: they can't be in it", e.Name())
+			}
+		}
+	}
+	wrMu.Unlock()
+	ids := map[string]string{}
+	for _, id := range refs {
+		if ids[id] != "" {
+			continue
+		}
+		vn, err := wrResolveActor(id, "the job "+q.Title)
+		if err != nil {
+			return fmt.Errorf("rec:%s: %v", id, err)
+		}
+		ids[id] = vn
+	}
+	swap := func(v any) any {
+		switch t := v.(type) {
+		case string:
+			if m := recRefRe.FindStringSubmatch(strings.TrimSpace(t)); m != nil {
+				return ids[m[1]]
+			}
+		case []any:
+			out := make([]any, len(t))
+			for i, x := range t {
+				out[i] = x
+				if s, ok := x.(string); ok {
+					if m := recRefRe.FindStringSubmatch(strings.TrimSpace(s)); m != nil {
+						out[i] = ids[m[1]]
+					}
+				}
+			}
+			return out
+		}
+		return v
+	}
+	questActorRefs(q, func(get func() any, set func(any)) { set(swap(get())) })
+	return nil
 }
 
 // ---------------------------------------------------------------- decorators (for prompts and triggers)

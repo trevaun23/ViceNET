@@ -575,8 +575,12 @@ func init() {
 		{"reason", "string", "(2.2.36) why the money changes hands (debt_repayment, payment, fee...)", false},
 		{"autoPay", "bool", "(2.2.36) TransferMoney: pay on meeting without you offering it (default false)", false}}
 	validMoney := func(q *Quest, o *QuestObjective) error {
-		if a := pNum(o, "amount", 0); a < 1 || a > 100000 {
-			return errors.New("amount: $1 to $100,000")
+		max := 100000.0
+		if q != nil && q.TemplateID == "commercial_property_purchase" && o.Type == "TransferMoney" {
+			max = 2000000 // (2.2.58) a building bought at the price agreed before (checked against it in quest_bound.go)
+		}
+		if a := pNum(o, "amount", 0); a < 1 || a > max {
+			return fmt.Errorf("amount: $1 to $%s", commas(int(max)))
 		}
 		_, err := questActor(pStr(o, "actorId"))
 		return err

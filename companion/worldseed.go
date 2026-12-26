@@ -113,7 +113,7 @@ func seedWorld() {
 		n := len(wr.Props) + len(wr.Orgs)
 		seedGovPropertiesLocked()
 		seedNativeGangsLocked()
-		if len(wr.Props)+len(wr.Orgs) != n {
+		if repairPartyOfficesLocked() > 0 || len(wr.Props)+len(wr.Orgs) != n {
 			saveWorldLocked()
 		}
 		return
@@ -161,6 +161,9 @@ func seedWorld() {
 		o.HolderID = a.ID
 		if o.Party {
 			p := partyFor("office:" + id)
+			if org := wr.Orgs[o.OrgID]; org != nil && org.Type == "political_party" {
+				p = o.OrgID // (2.2.58) a party's own chair belongs to that party
+			}
 			if p != "" {
 				wr.Affils["aff_"+a.ID+"_party"] = &WRAffiliation{ID: "aff_" + a.ID + "_party", ActorID: a.ID, OrgID: p, Kind: "party", Role: "member", Since: wrNow(), Source: "procedural"}
 			}
@@ -184,8 +187,62 @@ func seedWorld() {
 	}
 	seedGovPropertiesLocked()
 	seedNativeGangsLocked()
+	repairPartyOfficesLocked()
 	wr.Seeded = worldSeedVersion
 	saveWorldLocked()
+}
+
+// repairPartyOfficesLocked (2.2.58): a party's own offices (its chair) are held by members of that party. 2.2.56
+// gave each chair a party by the random split, so the Republican chair could be a Democrat. Only procedural
+// memberships are put right; one the player or a mod set (its source, or an override on it) is left as it is.
+// Returns how many were repaired.
+func repairPartyOfficesLocked() int {
+	ids := make([]string, 0, len(wr.Offices))
+	for id := range wr.Offices {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	fixed := 0
+	for _, id := range ids {
+		o := wr.Offices[id]
+		org := wr.Orgs[o.OrgID]
+		if org == nil || org.Type != "political_party" || o.HolderID == "" {
+			continue
+		}
+		var party []*WRAffiliation
+		for _, a := range wr.Affils {
+			if a.ActorID == o.HolderID && a.Kind == "party" && a.Ended == "" {
+				party = append(party, a)
+			}
+		}
+		sort.Slice(party, func(i, j int) bool { return party[i].ID < party[j].ID })
+		good, userSet := false, false
+		for _, a := range party {
+			if a.OrgID == o.OrgID {
+				good = true
+			}
+			if a.Source != "procedural" || len(overridesForLocked("affiliation", a.ID)) > 0 {
+				userSet = true
+			}
+		}
+		if good || userSet {
+			continue
+		}
+		if len(party) > 0 {
+			party[0].OrgID = o.OrgID
+			for _, a := range party[1:] {
+				a.Ended = wrNow()
+			}
+		} else {
+			aid := "aff_" + o.HolderID + "_party"
+			wr.Affils[aid] = &WRAffiliation{ID: aid, ActorID: o.HolderID, OrgID: o.OrgID, Kind: "party", Role: "member", Since: wrNow(), Source: "procedural"}
+		}
+		fixed++
+	}
+	if fixed > 0 {
+		wrCache = map[string]any{}
+	}
+	return fixed
 }
 
 func officeWealth(o *WROffice) string {
@@ -578,8 +635,12 @@ func npcGang(n NPC) string {
 
 // ---------------------------------------------------------------- the player's own places
 
-// syncPlayerProperties: the player's businesses (the places their staff work) are the player's property, with
-// the manager as property manager. Added once each; kept in step with the staff.
+// syncPlayerProperties: the player's businesses (the places their staff work) are businesses in a property.
+// (2.2.58) The building is the registry's own record when there is one (its owner kept: the player's business can
+// rent); one is made with its deterministic owner when there isn't. The player is the building's legal owner only
+// when that was confirmed (the dashboard, a mod, or a verified purchase): running a business there doesn't make
+// them its owner. 2.2.56 made every business's building the player's automatically: those are put back to their
+// procedural owner (an override from the dashboard or a mod still wins over it).
 func syncPlayerProperties() {
 	worldEnsure()
 	wps := workplaces()
@@ -591,37 +652,114 @@ func syncPlayerProperties() {
 			continue
 		}
 		var found *WRProperty
-		for _, p := range wr.Props {
-			if p.OwnerID == "player" && strings.EqualFold(p.Place, w.Name) {
+		for _, id := range wrSortedPropIDsLocked() { // the 2.2.56 record of it, wherever it was put
+			if p := wr.Props[id]; p.Source == "player" && strings.EqualFold(p.Place, w.Name) {
 				found = p
 				break
 			}
 		}
-		if found == nil {
-			id := wrNewIDLocked("prop")
-			x, y, _ := 0.0, 0.0, 0
-			for _, e := range activeEmployees() {
-				if strings.EqualFold(e.WorkName, w.Name) {
-					x, y = e.WorkX, e.WorkY
-					break
-				}
-			}
-			found = &WRProperty{ID: id, Name: w.Name, Type: "commercial", OwnerType: "player", OwnerID: "player", Access: "public", X: x, Y: y,
-				District: districtAt(x, y), Place: w.Name, Source: "player", Persistent: true, OwnerConfirmed: true, CreatedAt: wrNow()}
-			wr.Props[id] = found
-			changed = true
-			go worldEvent("property.registered", map[string]any{"propertyId": id, "ownerId": "player", "name": w.Name}, "")
+		if found == nil && (w.X != 0 || w.Y != 0) {
+			found = matchPropertyLocked(w.X, w.Y, w.Z, w.Name, 0)
 		}
-		if m, ok := placeManager(w.Name); ok {
-			if mn, ok2 := personaByKey(m.Key); ok2 && mn.VNID != "" && found.ManagerID != mn.VNID {
-				found.ManagerID = mn.VNID
-				changed = true
+		if found == nil {
+			if w.X == 0 && w.Y == 0 {
+				continue // nowhere known yet
 			}
+			found = newPropertyLocked(w.Name, w.X, w.Y)
+			found.Z = w.Z
+			changed = true
+		}
+		if found.Source == "player" && found.OwnerID == "player" && found.OwnershipSource == "" {
+			// 2.2.56's automatic ownership: back to the building's procedural owner
+			if found.X == 0 && found.Y == 0 {
+				found.X, found.Y = w.X, w.Y
+			}
+			if found.District == "" {
+				found.District = districtAt(found.X, found.Y)
+			}
+			proceduralOwnerLocked(found)
+			found.Source, found.OwnerConfirmed, found.OwnershipSource, found.ManagerID = "procedural", false, "procedural", ""
+			found.Revision++
+			changed = true
+			go worldEvent("property.ownership_repaired", map[string]any{"propertyId": found.ID, "name": found.Name}, "")
+		}
+		bid := "business:" + slug(w.Name)
+		mgr := ""
+		if m, ok := placeManager(w.Name); ok {
+			if mn, ok2 := personaByKey(m.Key); ok2 {
+				mgr = mn.VNID
+			}
+		}
+		at := -1
+		for i, b := range found.Businesses {
+			if b.ID == bid {
+				at = i
+			}
+		}
+		if at < 0 {
+			found.Businesses = append(found.Businesses, WRBusinessRef{ID: bid, Name: w.Name, Operator: "player", ManagerID: mgr})
+			changed = true
+		} else if found.Businesses[at].ManagerID != mgr {
+			found.Businesses[at].ManagerID = mgr
+			changed = true
+		}
+		if found.BusinessID == "" {
+			found.BusinessID = bid
+			changed = true
+		}
+		if found.OwnerID == "player" && mgr != "" && found.ManagerID != mgr { // the player's own building: their manager runs it
+			found.ManagerID = mgr
+			changed = true
 		}
 	}
 	if changed {
 		saveWorldLocked()
 	}
+}
+
+func wrSortedPropIDsLocked() []string {
+	ids := make([]string, 0, len(wr.Props))
+	for id := range wr.Props {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+// confirmPlayerOwnership (2.2.58): the player is the building's legal owner, confirmed (how: "player_confirmed"
+// from the dashboard, "purchase:<questId>" after a verified payment). Idempotent.
+func confirmPlayerOwnership(propID, how string) error {
+	worldEnsure()
+	wrMu.Lock()
+	defer wrMu.Unlock()
+	p := wr.Props[propID]
+	if p == nil {
+		return fmt.Errorf("no property %s", propID)
+	}
+	if p.OwnerID == "player" && p.OwnerConfirmed {
+		return nil
+	}
+	prev := p.OwnerID
+	p.OwnerID, p.OwnerType, p.OwnerConfirmed, p.OwnershipSource = "player", "player", true, how
+	p.Revision++
+	for _, b := range p.Businesses {
+		if b.Operator == "player" && b.ManagerID != "" {
+			p.ManagerID = b.ManagerID
+		}
+	}
+	saveWorldLocked()
+	go worldEvent("property.owner_changed", map[string]any{"propertyId": propID, "previousOwnerId": prev, "ownerId": "player", "how": how}, playerName()+" now owns "+p.Name)
+	return nil
+}
+
+// playerRunsBusinessIn (2.2.58): the player's business is in this property (whoever owns the building).
+func playerRunsBusinessIn(p WRProperty) bool {
+	for _, b := range p.Businesses {
+		if b.Operator == "player" {
+			return true
+		}
+	}
+	return false
 }
 
 func wrDist(ax, ay, bx, by float64) float64 { return math.Hypot(ax-bx, ay-by) }

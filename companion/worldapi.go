@@ -1203,22 +1203,92 @@ func apiWorld(h func(string, func(http.ResponseWriter, *http.Request))) {
 	h("GET /api/v1/world/events", func(w http.ResponseWriter, r *http.Request) {
 		var out []map[string]any
 		for _, t := range worldEventTpls {
-			out = append(out, map[string]any{"id": t.ID, "name": t.Name, "category": t.Category, "blocks": t.Blocks, "visit": t.Encounter, "available": checkTemplateBlocks(t.Blocks) == nil})
+			needs := worldEventKind[t.ID]
+			if needs == "" && len(t.Offices) > 0 {
+				needs = "office"
+			} else if needs == "" && t.Gang {
+				needs = "gang"
+			}
+			out = append(out, map[string]any{"id": t.ID, "name": t.Name, "category": t.Category, "blocks": t.Blocks, "visit": t.Encounter, "available": checkTemplateBlocks(t.Blocks) == nil,
+				"needs": needs, "offices": t.Offices, "followUpOnly": needs == "purchase", "recent": worldEventRecent(t.ID)})
 		}
 		ok(w, out)
 	})
-	h("POST /api/v1/world/events", func(w http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Template string `json:"template"`
-			GiverID  string `json:"giverId"`
+	// (2.2.58) template, giver, the person, property and organization it's about; mode offer (texted) or start
+	// (taken on at once; a visit always comes in person). The checks are the same as ever (no cooldown for a test).
+	type wevIn struct {
+		Template       string `json:"template"`
+		GiverID        string `json:"giverId"`
+		TargetActorID  string `json:"targetActorId"`
+		PropertyID     string `json:"propertyId"`
+		OrganizationID string `json:"organizationId"`
+		Mode           string `json:"mode"`
+		Category       string `json:"category"`
+	}
+	opts := func(in wevIn) worldEventOpts {
+		g := in.GiverID
+		if g != "" {
+			if n, found := apiPerson(g); found {
+				g = n.Key
+			}
 		}
+		return worldEventOpts{Template: in.Template, GiverKey: g, TargetID: in.TargetActorID, PropertyID: in.PropertyID, OrgID: in.OrganizationID, Start: in.Mode == "start", Category: in.Category}
+	}
+	h("POST /api/v1/world/events", func(w http.ResponseWriter, r *http.Request) {
+		var in wevIn
 		_ = readJSON(r, &in)
-		id, err := runWorldEvent(in.Template, in.GiverID)
+		id, err := runWorldEventOpts(opts(in))
 		if err != nil {
 			fail(w, 409, err.Error())
 			return
 		}
 		ok(w, map[string]any{"ok": true, "questId": id})
+	})
+	h("POST /api/v1/world/events/preview", func(w http.ResponseWriter, r *http.Request) {
+		var in wevIn
+		_ = readJSON(r, &in)
+		o := opts(in)
+		o.Preview = true
+		p, err := planWorldEvent(o)
+		if err != nil {
+			ok(w, map[string]any{"ok": false, "reason": err.Error()})
+			return
+		}
+		var props []map[string]any
+		for _, id := range p.Properties {
+			if pr, found := propertyByID(id); found {
+				worldEnsure()
+				wrMu.Lock()
+				owner := ownerWordsLocked(pr)
+				wrMu.Unlock()
+				props = append(props, map[string]any{"propertyId": id, "name": pr.Name, "place": pr.Place, "owner": owner, "access": pr.Access})
+			}
+		}
+		delivery := "phone offer"
+		switch {
+		case p.Encounter:
+			delivery = "they come to you in person"
+		case in.Mode == "start":
+			delivery = "offered and taken on at once"
+		}
+		ok(w, map[string]any{"ok": true, "plan": p, "properties": orEmptyMaps(props), "objectives": len(p.Blocks), "delivery": delivery})
+	})
+	h("GET /api/v1/world/followups", func(w http.ResponseWriter, r *http.Request) {
+		worldEnsure()
+		wrMu.Lock()
+		out := []WRFollowUp{}
+		for _, id := range sortedFollowUpIDsLocked() {
+			out = append(out, *wr.FollowUps[id])
+		}
+		wrMu.Unlock()
+		ok(w, out)
+	})
+	h("POST /api/v1/world/properties/{id}/confirm-player-owner", func(w http.ResponseWriter, r *http.Request) {
+		if err := confirmPlayerOwnership(r.PathValue("id"), "player_confirmed"); err != nil {
+			fail(w, 404, err.Error())
+			return
+		}
+		ok(w, map[string]any{"ok": true})
 	})
 	h("GET /api/v1/world/summary", func(w http.ResponseWriter, r *http.Request) {
 		worldEnsure()

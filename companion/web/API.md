@@ -557,6 +557,45 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.58 added
+
+**World events** (`/api/v1/world/events`):
+- `POST` takes `template`, `giverId`, `targetActorId`, `propertyId`, `organizationId`, `mode` (`offer` | `start`) and `category` (a random one of that kind). The usual checks apply: the person must be alive, free and fit the event; a purchase only follows an agreed viewing.
+- `POST /api/v1/world/events/preview` takes the same body. It returns `{ok, reason}` or `{ok, plan, properties, objectives, delivery}`: the template, giver, person, properties, organization, candidates count and price. It's deterministic, makes no IntelEngine call and spawns or resolves nobody.
+- `GET` lists each template with `needs`, `offices`, `followUpOnly` and `recent`.
+
+**Follow-ups and ownership:**
+- `GET /api/v1/world/followups` lists the opportunities finished jobs made eligible: `parentQuestId`, `templateId`, `targetActorId`, `status` (eligible | offered | dropped | none), `questId`, `why`, `agreement`.
+- `POST /api/v1/world/properties/{id}/confirm-player-owner` makes the player the confirmed legal owner.
+
+**Properties** gain:
+- `ownershipSource`: procedural | player_confirmed | purchase:&lt;questId&gt; | mod:&lt;name&gt; | core.
+- `businesses`: `[{businessId, name, operatorId, managerId}]`. The player's business is `operatorId: "player"`, whoever owns the building.
+
+**World context:** `GET /api/v1/world/context` adds `propertyRef`. Its `relevantPropertyOwners` entries are references (`propertyId`, `ownerId`, `ownerName`, `ownerType`, `responsibleActorId`, `managerId`, `occupantIds`, `organizationIds`, `businessIds`, `access`, `x`, `y`, `z`, `distanceM`), sorted by distance.
+
+**Quests:**
+- `POST /api/v1/quests/generate` takes optional `targetActorId`, `propertyId` and `organizationId`. The job must use them.
+- A quest (and `GET /api/v1/quests/{id}`) adds `parentQuestId`, `followUpQuestId`, `worldContext` (`category`, `propertyIds`, `organizationIds`, `actorIds`, `outcome`, `agreement`, `agreedPrice`, `agreedUntil`), `templateName` and `transactions`.
+- A quest location can carry `propertyId`.
+- Quest lifecycle events add `templateId`, `category`, `parentQuestId`, `giverId`, `participantIds`, `propertyIds`, `organizationIds` and `outcome`.
+- `GET /api/v1/quests/blocks` templates add `category` and `visit`.
+
+**Hangouts:**
+- `GET /api/v1/hangouts?organizer=<id>` gives each template its `category`, `needs`, `eligible` and `reason`.
+- `POST /api/v1/hangouts` takes `hostId` and `propertyId`. Both are checked; the agreed venue is the one used.
+- `POST /api/v1/hangouts/preview` takes `{organizer, template, hostId, propertyId}`. It returns the steps, eligibility and reason, people (best first), venues and the organiser's circle. It plans nothing and makes no IntelEngine call.
+
+**Business visits:**
+- `GET /api/v1/business/visit-log` adds `places`, `scenarios` and `kinds`. Each plan adds `Scenario`, `Visitors`, `Occupations`, `Organization`, `Property` and `Live` (the lifecycle view: stage, people and cars expected and made, outcomes, choice, quest, waiting, timeline).
+- `POST /api/v1/business/scenarios/preview` takes `{place, scenario, visitorId, organizationId}` and says who would come, or why it can't run. It resolves nobody.
+- `POST /api/v1/business/scenarios` plans the scenario visit now, on the usual lifecycle.
+- `POST /api/v1/business/visits/cancel` takes `{place}` and calls off a visit that hasn't started.
+
+**Settings:**
+- `quest_followup_chance`: the % of meaningful finished jobs that lead to a related one (default 25).
+- `hangout_new_people`: whether a hangout may bring someone new when nobody known fits (default on).
+
 ## What 2.2.57 added
 
 - No new endpoints. `fight started` combat entries now carry the reason a fight with the player started ("..., because Jason pointed a gun at you"); a fight with no reason is called off and logged as such.
