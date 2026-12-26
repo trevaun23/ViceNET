@@ -442,7 +442,10 @@ func playerReallyFighting(s *Snapshot) bool {
 		if p.Dead || !p.Human || s.distToPlayer(p) > 60 || p.Follower || p.Guard {
 			continue
 		}
-		if p.Shoot || p.Mel || (p.Combat && inRealFight(s, p)) {
+		// (2.2.57) never through the player's own flag: inRealFight counts "in combat with the player, the player
+		// in combat" as a threat, so a stale flag on someone near kept the player's stale flag "real" and the other
+		// way round, and everyone around went on as if a fight was on
+		if p.Shoot || p.Mel || attackingPlayer(s, p) {
 			return true
 		}
 	}

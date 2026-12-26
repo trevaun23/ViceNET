@@ -154,6 +154,22 @@ func trackCombat(cur *Snapshot, old map[string]Ped) {
 			default:
 				st.Started = "you got into a fight with " + combatWho(p.Tgt)
 			}
+			// (2.2.57) a fight with the player: why, in words (they know what set them off); and none at all (the
+			// game's own "you're in my space" with the player only standing near them): it's called off. Hector, a
+			// car wash attendant, turned on Jason a few seconds after Jason said "hey whats up" to him.
+			if p.Tgt == "player" && !isAg && !(ordered && time.Since(fo.at) < 30*time.Second) && hitBy != "car" {
+				why, real := fightCause(cur, p, hit)
+				if !real && bizVisitorOf(p.ID) == nil && visitOf(npcKeyFor(p.ID)) == nil && !p.Follower && !p.Guard {
+					sendCmd("ACT", "end_combat", p.ID, noID, "")
+					docWrite("combat", npcName(p.ID)+": the game turned them on you for nothing ("+playerName()+" only stood near them): called off")
+					continue
+				}
+				if why != "" && !hit {
+					st.Started += ", because " + why
+				} else if why != "" && hit {
+					st.Started = playerName() + " hit you (" + why + ")"
+				}
+			}
 			combats[p.ID] = st
 			docWrite("combat", npcName(p.ID)+": fight started ("+st.Started+")")
 			reacts = append(reacts, react{p, "It just kicked off: " + st.Started + ".", true})
@@ -335,7 +351,10 @@ func scanRealFight(s *Snapshot) bool {
 		if p.Follower || p.Guard {
 			continue
 		}
-		if (p.Combat || p.Mel) && (p.Tgt == "player" || (p.Tgt != "" && isCompanionID(p.Tgt))) {
+		if p.Mel && (p.Tgt == "player" || (p.Tgt != "" && isCompanionID(p.Tgt))) {
+			return true
+		}
+		if attackingPlayer(s, p) { // (2.2.57) not a combat flag the game left on
 			return true
 		}
 	}
@@ -595,4 +614,81 @@ func aggressorNote(id string) []string {
 		return nil
 	}
 	return []string{"YOU came after " + combatWho(a.target) + " to hurt them, because " + a.why + ". You started this: they didn't attack you first, they're defending themselves. Talk like the one who came for them (say why), never like the one who was jumped."}
+}
+
+// fightCause (2.2.57): what set someone off against the player, from what the game shows and what ViceNet
+// remembers; real=false when there's nothing (no hit, no gun, no shots, no grudge: they were only stood near).
+func fightCause(s *Snapshot, p Ped, hit bool) (string, bool) {
+	pn := playerName()
+	switch {
+	case hit || p.Dmg:
+		return pn + " hit you", true
+	case s != nil && s.Player.Aim == p.ID && (s.Player.Armed || s.Player.Combat):
+		return pn + " pointed a gun at you", true
+	case time.Since(lastPlayerShot) < 6*time.Second:
+		return pn + " was shooting right near you", true
+	}
+	if g := grudgeWords(p.ID); g != "" {
+		return "you hold it against " + pn + ": " + g, true
+	}
+	if s != nil && s.Player.Wanted > 0 && (npcSnapshot(p.ID).Police || groupName(uint32(p.Grp)) == "COP") {
+		return pn + " is wanted by the police", true
+	}
+	if p.Rel >= 4 && p.Rel <= 5 { // the game's own relationship: their group dislikes or hates the player (a gang on its ground)
+		g := groupText(groupName(uint32(p.Grp)))
+		return "your people (" + g + ") can't stand " + pn + ", and " + pn + " is on your ground", true
+	}
+	if g := npcGang(npcSnapshot(p.ID)); g != "" {
+		return pn + " is near your gang's people", true
+	}
+	if s != nil {
+		for _, o := range s.Peds { // someone with them got hurt by the player
+			if o.ID != p.ID && o.Dmg && !o.Dead && pedDist(o, p) < 15 && (o.Grp == p.Grp && o.Grp != 0) {
+				return pn + " went for " + npcName(o.ID) + ", who's with you", true
+			}
+		}
+		if s.Player.Armed && s.distToPlayer(p) < 12 {
+			return pn + " has a weapon out right next to you", true
+		}
+	}
+	return "", false
+}
+
+// grudgeWords: why someone holds it against the player ("" none).
+func grudgeWords(id string) string {
+	key := memKey(id)
+	if key == "" {
+		return ""
+	}
+	nemMu.Lock()
+	defer nemMu.Unlock()
+	nemLoadLocked()
+	nm := nemData.Nemeses[key]
+	if nm == nil || nm.Score < 10 || len(nm.Reasons) == 0 {
+		return ""
+	}
+	r := nm.Reasons[len(nm.Reasons)-1]
+	return r.What + " (" + r.Where + ")"
+}
+
+// attackingPlayer (2.2.57): someone really going at the player (or a companion) right now: shooting or swinging
+// at them, a gun on them, or in the game's combat with them and on the move toward them. A combat flag alone
+// isn't: the game leaves it on (your own staff's too) long after a fight is over.
+func attackingPlayer(s *Snapshot, p Ped) bool {
+	if s == nil || p.Dead || !p.Human || p.Follower || p.Guard {
+		return false
+	}
+	if p.Tgt != "player" {
+		t, ok := s.ped(p.Tgt)
+		if p.Tgt == "" || !(isCompanionID(p.Tgt) || (ok && (t.Follower || t.Guard))) {
+			return false
+		}
+	}
+	if _, emp := employeeByKey(npcKeyFor(p.ID)); emp {
+		return false
+	}
+	if p.Shoot || p.Mel || p.Aimg {
+		return true
+	}
+	return p.Combat && s.distToPlayer(p) < 25 && p.Mv != "" && p.Mv != "still"
 }

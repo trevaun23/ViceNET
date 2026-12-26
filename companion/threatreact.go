@@ -55,6 +55,12 @@ func playerAttackers(s *Snapshot) []Ped {
 		if p.Tgt != "player" && !comp[p.Tgt] {
 			continue
 		}
+		// (2.2.57) really attacking: shooting, swinging, aiming, or coming at them. The game leaves people flagged
+		// "in combat" with the player long after a fight (your own staff too): that kept everyone around let go of,
+		// and the panic going, for minutes after it was over.
+		if !attackingPlayer(s, p) {
+			continue
+		}
 		if s.distToPlayer(p) <= threatFoesM {
 			out = append(out, p)
 		}

@@ -1179,6 +1179,8 @@ func bizWalkUp(ev *bizEvent, trig string) {
 	// own spot), asked again only when it stopped without getting there; never a new walk every 3 s
 	walkAt := map[string]time.Time{}
 	approached := false
+	targetGiveUp, fails := false, 0 // (2.2.57)
+	var lastFail time.Time
 	walkTo := func(id, to string) {
 		st := locoNow(id)
 		if (st.State == "started" || st.State == "recovery") && st.Owner == "approach" && time.Since(walkAt[id]) < 30*time.Second {
@@ -1267,7 +1269,19 @@ func bizWalkUp(ev *bizEvent, trig string) {
 		}
 		// (2.1.75) came for one of your people: they walk over to them and have it out with them (it used to wait
 		// by the car for you, 47 m off, saying nothing)
-		if !ev.Met && ev.Target != "" && ev.Target != "player" && (ev.Stage == "arrived" || ev.Stage == "waiting") && i%3 == 0 {
+		// (2.2.57) the one they came for can't be reached (inside, behind a counter: "unreachable" four times over two
+		// minutes while you stood 25 m off and never saw them): they come to you instead when you're there
+		if !ev.Met && ev.Target != "" && ev.Target != "player" && !targetGiveUp {
+			if st := locoNow(ev.Leader); st.Owner == "approach" && st.State == "failed" && st.At.After(lastFail) {
+				lastFail = st.At
+				fails++
+			}
+			if fails >= 2 && d <= 40 {
+				targetGiveUp = true
+				docWrite("intel", fmt.Sprintf("business event at %s: %s can't be reached; they come to %s instead", ev.Place, npcName(ev.Target), playerName()))
+			}
+		}
+		if !ev.Met && !targetGiveUp && ev.Target != "" && ev.Target != "player" && (ev.Stage == "arrived" || ev.Stage == "waiting") && i%3 == 0 {
 			if t, ok := s.ped(ev.Target); ok && !t.Dead {
 				if math.Hypot(lp.X-t.X, lp.Y-t.Y) > 3.5 {
 					walkTo(ev.Leader, ev.Target) // (2.2.45) the leader; the others follow them
@@ -1450,6 +1464,7 @@ func bizRun(p *bizPlan, ev *bizEvent, day string) {
 	var farSince time.Time
 	came := false
 	killedNoted, aimHits := false, 0
+	fledSeen, fightSeen := false, false // (2.2.57) the visit broke up in a fight: said so, not "said their piece"
 	end := func(outcome string, leave bool) {
 		if leave {
 			bizLeave(ev)
@@ -1471,7 +1486,16 @@ func bizRun(p *bizPlan, ev *bizEvent, day string) {
 				staff.WorkLog = append(staff.WorkLog, WorkEntry{Day: day, Key: e.Key, Name: e.Name, Place: p.Place, Text: capFirst(p.Pick.Group) + " came by (" + p.Pick.Purpose + "): " + outcome})
 			}
 		}
-		bizRecordLocked(p, day, outcome+" ("+playerName()+" was there)")
+		// (2.2.57) "Jason was there" only when they really dealt with him: two inspectors who never got near him
+		// were written down as having said their piece with him there
+		where := ""
+		switch {
+		case ev.ToYou != nil && ev.ToYou.Load():
+			where = " (" + playerName() + " was there)"
+		case came:
+			where = " (" + playerName() + " was nearby, but they never dealt with him)"
+		}
+		bizRecordLocked(p, day, outcome+where)
 		saveStaffLocked()
 		staffMu.Unlock()
 		noticeInfo("", "At "+p.Place, outcome)
@@ -1496,6 +1520,9 @@ func bizRun(p *bizPlan, ev *bizEvent, day string) {
 			if ok && !q.Dead && !q.Down {
 				alive++
 				fighting = fighting || q.Combat
+				if q.Flee {
+					fledSeen = true
+				}
 			}
 			n := npcSnapshot(id)
 			if n.LastTalk.After(lastTalk) {
@@ -1510,6 +1537,9 @@ func bizRun(p *bizPlan, ev *bizEvent, day string) {
 		d := math.Hypot(s.Player.X-ev.X, s.Player.Y-ev.Y)
 		if d < 40 {
 			came = true
+		}
+		if realFightRecent() && d < 120 {
+			fightSeen = true
 		}
 		// (2.2.51) one of them killed: payback or the police, whatever else happens
 		if !killedNoted {
@@ -1628,6 +1658,16 @@ func bizRun(p *bizPlan, ev *bizEvent, day string) {
 			out := fmt.Sprintf("%s said their piece and headed off.", capFirst(ev.Group))
 			if !talked {
 				out = fmt.Sprintf("%s gave up waiting and headed off.", capFirst(ev.Group))
+			}
+			if ev.ToYou == nil || !ev.ToYou.Load() {
+				if ev.Met {
+					out = fmt.Sprintf("%s dealt with the staff and headed off without seeing %s.", capFirst(ev.Group), playerName())
+				} else {
+					out = fmt.Sprintf("%s never got to talk to anyone and headed off.", capFirst(ev.Group))
+				}
+			}
+			if fledSeen || fightSeen {
+				out = fmt.Sprintf("%s got caught up in a fight outside and left before anything was settled.", capFirst(ev.Group))
 			}
 			if alive < len(ev.IDs) {
 				out = fmt.Sprintf("%s headed off, %d of them fewer than they came with.", capFirst(ev.Group), len(ev.IDs)-alive)
