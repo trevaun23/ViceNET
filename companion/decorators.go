@@ -331,7 +331,9 @@ func actorInfo(id string) map[string]any {
 	} else {
 		m["bizOpen"] = false
 	}
-	m["holdsBag"] = holdsBag(*n)           // (2.2.45) they hold the player's bag: they can give it back
+	m["holdsBag"] = holdsBag(*n)        // (2.2.45) they hold the player's bag: they can give it back
+	_, lapsed := revivableQuest(n.VNID) // (2.2.47) an offer of theirs ran out lately
+	m["lapsedQuest"] = lapsed
 	_, onHangout := activeHangoutOf(n.Key) // (2.2.41) the hangout actions
 	planOpen := latestPlan(n.Key) != nil
 	m["canHangout"] = hangoutOK(*n) && !onHangout
@@ -487,6 +489,7 @@ func init() {
 	boolDeco("can_attack_player", "(2.2.39) They may attack the player: not a companion, and not a friend (Friend or closer) who's in the player's contacts.", func(m map[string]any) bool { return jTruthy(m["canAttackPlayer"]) })
 	boolDeco("can_ask_player_for_help", "(2.2.38) They know the player well enough to ask him for help in person now (RequestAssistance): a contact, or a companion asking something small (Companion casual quests on); not asked lately.", func(m map[string]any) bool { return jTruthy(m["canAskHelp"]) })
 	boolDeco("assistance_ask_open", "(2.2.38) They asked the player for help in person and it waits on his answer (AcceptAssistanceQuest / DeclineAssistanceQuest).", func(m map[string]any) bool { return jTruthy(m["assistAskOpen"]) })
+	boolDeco("has_lapsed_quest", "(2.2.47) An offer of theirs to the player ran out (or went unanswered) in the last day: ReviveQuest brings it back.", func(m map[string]any) bool { return jTruthy(m["lapsedQuest"]) })
 	boolDeco("holds_player_bag", "(2.2.45) They're holding the player's bag for them (the game's hand-over): GiveItemToPlayer gives it back.", func(m map[string]any) bool { return jTruthy(m["holdsBag"]) })
 	boolDeco("can_plan_hangout", "(2.2.41) Close enough to the player to plan an outing with him (a companion, or someone who likes him; an employee only with a real friendship) and not on one now (PlanHangout).", func(m map[string]any) bool { return jTruthy(m["canHangout"]) })
 	boolDeco("hangout_plan_open", "(2.2.41) They proposed an outing the player hasn't agreed to yet (CreateHangoutQuest / ModifyHangout).", func(m map[string]any) bool { return jTruthy(m["hangoutPlanOpen"]) })

@@ -1,5 +1,19 @@
 # ViceNet changelog
 
+## 2.2.47
+
+**"Put on a red dress" does it.** Debbie said twice that she'd change, and nothing happened. Two causes:
+- The first time she wrote the action as `ACTION: ChangeOutfitItem off?=… wear=Red Dress`. Actions with their settings written as `key=value` or `KEY: value` (instead of `PARAMS: {…}`) weren't recognised at all, so nothing ran. They are now, for every action, and a setting name copied with a "?" (`off?`) counts as the setting.
+- The second time she gave no action at all ("lemme see what I got"). Now, when you ask the person you're talking to to put something on ("put on a red dress", "wear the black heels", "change into…") and they don't turn it down, it's put on, as with your bag.
+
+**Offers that ran out can come back.** Someone whose offer ran out before you answered now knows it ran out. When you come round to it within a day ("sure, let's do it now, let's go"), in person or by text, it's back on with the new **ReviveQuest** action: the same job, accepted, from its first step.
+- In person, plainly taking it on ("let's do it", "I'll do it", "I'm in", "is it still on?") brings it back even if they forget the action. A bare "yeah" isn't enough for that.
+- An offer you turned down to their face stays turned down.
+
+**"Short" isn't shorts.** "Short red dress" matched a pair of shorts. "Short" said of another piece now leaves that piece as the kind (a short dress, a short skirt); "shorts" and "short shorts" are still shorts. This is the shared clothing matcher, so the dashboard gets the same fix for descriptions like "short skirt". Nothing else on the dashboard changed.
+
+**A colour after a catalogue name.** In an outfit change from talk, "Square Scoop Sports Bra, Black" stays one piece instead of "Black" putting on some other black piece.
+
 ## 2.2.46
 
 **Hangouts.**

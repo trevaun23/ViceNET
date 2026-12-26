@@ -557,6 +557,11 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.47 added
+
+- ACTION lines: settings may also be written `key=value` or `KEY: value` after the action's name; a key ending in "?" is read without it.
+- Action `ReviveQuest`: an offer of the speaker's that expired (or went unanswered) in the last day is offered again and accepted.
+
 ## What 2.2.46 added
 
 - Key events (plugin → ViceNet): `shift`, `ctrl` and `alt` are now the state the plugin's keyboard handler saw with that key.

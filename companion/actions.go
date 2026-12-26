@@ -1035,9 +1035,67 @@ func actionListText(list []*ActionDef, actor ...string) string {
 
 var actionLineRe = regexp.MustCompile("(?mi)^\\s*[*_`]*ACTION[*_`]*:[*_`]*\\s*`?([A-Za-z_]+)`?[*_`]*(?:\\s+PARAMS:\\s*(\\{.*\\}))?\\s*$")
 
+// (2.2.46) an ACTION line with its parameters written as key=value or KEY: value instead of PARAMS: {...}
+// ("ACTION: ChangeOutfitItem off?=Square Scoop Sports Bra, Black wear=Red Dress", "ACTION: ChangeOutfitItem WEAR:
+// black suit"): it matched nothing, so Debbie said she'd change and nothing happened.
+var actionKVLineRe = regexp.MustCompile("(?mi)^\\s*[*_`]*ACTION[*_`]*:[*_`]*\\s*`?([A-Za-z_]+)`?[*_`]*\\s+(\\S.*?)\\s*$")
+var actionKVKeyRe = regexp.MustCompile(`(?i)(?:^|\s)([a-z_]+)\??\s*(?:=|:)\s*`)
+
+func parseActionKV(rest string) map[string]string {
+	rest = strings.TrimSpace(rest)
+	if rest == "" || strings.HasPrefix(strings.ToUpper(rest), "PARAMS") {
+		return nil
+	}
+	locs := actionKVKeyRe.FindAllStringSubmatchIndex(rest, -1)
+	if len(locs) == 0 {
+		return nil
+	}
+	out := map[string]string{}
+	for i, l := range locs {
+		key := strings.ToLower(rest[l[2]:l[3]])
+		end := len(rest)
+		if i+1 < len(locs) {
+			end = locs[i+1][0]
+		}
+		v := strings.Trim(strings.TrimSpace(rest[l[1]:end]), `"'`)
+		if v != "" {
+			out[key] = v
+		}
+	}
+	return out
+}
+
+// normParamKeys (2.2.46): keys as the actions know them: "off?" (copied with the "optional" mark) is "off".
+func normParamKeys(p map[string]string) map[string]string {
+	if p == nil {
+		return nil
+	}
+	for k, v := range p {
+		nk := strings.TrimSpace(strings.TrimRight(strings.TrimSpace(k), "?"))
+		if nk != k {
+			delete(p, k)
+			if _, ok := p[nk]; !ok {
+				p[nk] = v
+			}
+		}
+	}
+	return p
+}
+
 // splitAction separates the spoken text from an "ACTION: Name PARAMS: {...}" line.
 func splitAction(reply string) (speech, action string, params map[string]string) {
 	m := actionLineRe.FindStringSubmatchIndex(reply)
+	if m == nil {
+		if k := actionKVLineRe.FindStringSubmatchIndex(reply); k != nil {
+			if kv := parseActionKV(reply[k[4]:k[5]]); kv != nil {
+				speech = reply[:k[0]] + reply[k[1]:]
+				if i := actionLineRe.FindStringIndex(speech); i != nil {
+					speech = speech[:i[0]]
+				}
+				return cleanSpeech(speech), reply[k[2]:k[3]], normParamKeys(kv)
+			}
+		}
+	}
 	if m == nil {
 		m = inlineAction(reply) // "...said. AcceptBuck PARAMS: {...}" written into the line itself
 	}
@@ -1066,7 +1124,7 @@ func splitAction(reply string) (speech, action string, params map[string]string)
 	if i := actionLineRe.FindStringIndex(speech); i != nil {
 		speech = speech[:i[0]]
 	}
-	return cleanSpeech(speech), action, params
+	return cleanSpeech(speech), action, normParamKeys(params)
 }
 
 var stageRe = regexp.MustCompile(`\([^)]{1,60}\)|\[[^\]]{1,40}\]`) // (1.30) *roleplay* stays: it's shown, not spoken

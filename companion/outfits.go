@@ -2504,13 +2504,58 @@ func clothNamesToIDs(list string) string {
 	if strings.TrimSpace(list) == "" {
 		return list
 	}
-	parts := strings.Split(list, ",")
-	for i, p := range parts {
+	var parts []string
+	for _, p := range strings.Split(list, ",") {
+		p = strings.TrimSpace(p)
 		if m := clothHexNameRe.FindStringSubmatch(p); m != nil {
-			parts[i] = strings.ToUpper(m[1])
-		} else {
-			parts[i] = strings.TrimSpace(p)
+			parts = append(parts, strings.ToUpper(m[1]))
+			continue
+		}
+		// a catalogue name's colour after its comma ("Square Scoop Sports Bra, Black") belongs to the piece before it:
+		// on its own it would put on some other black piece
+		if q := parseClothDesc(p); len(parts) > 0 && q.kind == "" && len(q.cats) == 0 && p != "" {
+			parts[len(parts)-1] += " " + p
+			continue
+		}
+		if p != "" {
+			parts = append(parts, p)
 		}
 	}
 	return strings.Join(parts, ", ")
+}
+
+// wearAsked (2.2.46): what the player asks the person they talk to to put on ("go ahead and put on a short red
+// dress babe" → "short red dress"); "" when it isn't that, or names nothing ("put it on").
+var (
+	wearAskRe   = regexp.MustCompile(`(?i)\b(?:put on|wear|change into|get into|throw on|slip into|switch into|change to)\s+(?:a |an |the |your |some |that |this |those |these )?([a-z][a-z \-,']{1,60})`)
+	wearTailRe  = regexp.MustCompile(`(?i)(\s+(babe|baby|please|for me|now|real quick|girl|hun|honey|sweetie|love|ok|okay|then|instead|tonight|today))+\s*$`)
+	wearVagueRe = regexp.MustCompile(`(?i)^(it|this|that|them|these|those|something|anything|whatever|clothes|some clothes)$`)
+	refuseRe    = regexp.MustCompile(`(?i)^\W*(no\b|nah\b|nope\b|hell no|not happening|i'?m not (doing|wearing|putting)|i won'?t|forget it|no way)`)
+)
+
+func wearAsked(said string) string {
+	m := wearAskRe.FindStringSubmatch(said)
+	if m == nil {
+		return ""
+	}
+	item := strings.TrimSpace(strings.Split(strings.Split(m[1], " and then ")[0], " so ")[0])
+	item = strings.TrimSpace(wearTailRe.ReplaceAllString(item, ""))
+	item = strings.Trim(item, " ,.-'")
+	if item == "" || wearVagueRe.MatchString(item) || len(strings.Fields(item)) > 8 {
+		return ""
+	}
+	return item
+}
+
+// npcRefuses: their line turns it down outright.
+func npcRefuses(line string) bool {
+	l := strings.TrimSpace(line)
+	for strings.HasPrefix(l, "*") { // past a leading *emote*
+		if j := strings.Index(l[1:], "*"); j >= 0 {
+			l = strings.TrimSpace(l[j+2:])
+		} else {
+			break
+		}
+	}
+	return refuseRe.MatchString(l)
 }

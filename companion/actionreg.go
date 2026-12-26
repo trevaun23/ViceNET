@@ -164,6 +164,7 @@ var builtinRules = map[string]string{
 	"BizRefused":             "business_visit_open == true",
 	"BizEndTalk":             "business_visit_open == true",
 	"PlanHangout":            "can_plan_hangout == true; is_in_combat == false",
+	"ReviveQuest":            "has_lapsed_quest == true; is_in_combat == false", // (2.2.47)
 	"CreateHangoutQuest":     "hangout_plan_open == true",
 	"InviteFriendToHangout":  "hangout_open == true",
 	"ModifyHangout":          "hangout_plan_open == true",

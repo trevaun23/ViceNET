@@ -136,6 +136,7 @@ on or off and its YAML edited on the dashboard's **Actions** page (`actions\*.ya
 | `AcceptAssistanceQuest` | {{ player.name }} just said YES to the help you asked him for in person: it's on. *In game:* the job you asked for starts. | none | `assistance_ask_open == true` | yes |
 | `DeclineAssistanceQuest` | {{ player.name }} just said NO to the help you asked him for in person. *In game:* your ask is dropped. | none | `assistance_ask_open == true` | yes |
 | `RequestAssistance` | You ask {{ player.name }} for help with something of yours, face to face (a problem, a favor, a job you can't do alone). Only when it fits what you're talking about and who you are to him; the details of what you need follow in your next line. *In game:* a job of yours is written up and you ask him for it; it waits on his answer. | none | `can_ask_player_for_help == true` | yes |
+| `ReviveQuest` | Your offer to {{ player.name }} ran out before they answered, and now they say they'll do it after all ("sure, let's do it now", "let's go"): it's back on. *In game:* the lapsed job is offered again and accepted: it starts from its first step (2.2.47). | {} | `has_lapsed_quest == true; is_in_combat == false` | yes |
 
 ### Rides
 
