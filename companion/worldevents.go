@@ -220,7 +220,13 @@ func detectWorldEvents(prev, cur *Snapshot) {
 			fireWorldEvent(cur, "burnout", "burn-"+p.ID, 45*time.Second, who+" is doing a burnout, tires screeching and smoking", p.X, p.Y, p.Z, []string{p.ID})
 		}
 		if p.Hn && !o.Hn {
-			fireWorldEvent(cur, "horn", "horn-"+p.ID, 30*time.Second, who+" is leaning on the horn", p.X, p.Y, p.Z, []string{p.ID})
+			// (2.2.52) whose horn it is: Debbie, riding with Jason, heard "a man is leaning on the horn" (a visitor
+			// driving off) and told Jason to stop honking
+			txt := who + " is leaning on the horn"
+			if !p.Inpv {
+				txt = who + ", in another car, is leaning on their horn (not " + playerName() + ")"
+			}
+			fireWorldEvent(cur, "horn", "horn-"+p.ID, 30*time.Second, txt, p.X, p.Y, p.Z, []string{p.ID})
 		}
 		if p.Vf && !o.Vf {
 			fireWorldEvent(cur, "vehicle_fire", "vfire-"+p.ID, 2*time.Minute, "A vehicle is on fire ("+who+"'s)", p.X, p.Y, p.Z, []string{p.ID})

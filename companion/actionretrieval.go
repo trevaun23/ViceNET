@@ -522,7 +522,7 @@ func retrieveActions(n NPC, speaker, target, said string, acts []*ActionDef, you
 		rr.Scores = rr.Scores[:25]
 	}
 	// a new explicit request from the player opens (or replaces) the conversation's request
-	if toPlayer && len(newReq) > 0 && !follow {
+	if toPlayer && len(newReq) > 0 && !follow && !notPlayerWords(said) {
 		ent := ""
 		if len(refs) > 0 && followUpRe.MatchString(said) {
 			ent = refs[0]
@@ -563,4 +563,20 @@ func retrieveActions(n NPC, speaker, target, said string, acts []*ActionDef, you
 		}
 	}
 	return sel, rest, mand, rr
+}
+
+// notPlayerWords (2.2.52): a cue the mod wrote (in brackets: "(Jason is walking up to you right now: you sent them
+// on your job...") or a job's title isn't something the player asked: Dariela's prompt said "Jason asked you
+// \"(Jason is walking up to you...\"" and "Jason asked you \"Pick up HVAC filter for Dariela\"" about her own job.
+func notPlayerWords(said string) bool {
+	t := strings.TrimSpace(said)
+	if t == "" || strings.HasPrefix(t, "(") || strings.HasPrefix(t, "[") {
+		return true
+	}
+	for _, q := range allQuests() {
+		if strings.EqualFold(strings.TrimSpace(q.Title), t) {
+			return true
+		}
+	}
+	return false
 }

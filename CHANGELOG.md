@@ -1,5 +1,28 @@
 # ViceNet changelog
 
+## 2.2.52
+
+**Saying yes to a business visit counts.** You told the NeonPulse crew "alright, fine. Let's do it. I agree to $5000", then "well, we doing this or what?", then "yeah sure, here's the keys". None of it counted, and their replies took a long time.
+- **Many more ways to say yes.** "Let's do it", "I agree", "sounds good", "I'm in", "here's the keys", "go ahead" and the like are a yes, decided straight from your words. A plain "yeah", "sure" or "fine" counts too when it isn't a question or hedged ("ok, what do you want?" isn't a yes).
+- **Everything you said counts.** Everything you said to any of them since their pitch is checked, not only your last line. A yes stands unless a no comes after it.
+- **Their answers aren't thrown away for naming a colleague.** A check that stops people talking about someone standing right there dropped their answers twice. "Smart call. Tyrone, hand him the cash" speaks TO Tyrone, and visitors may talk about a colleague who came with them ("Tyrone's got the paperwork"). Each drop cost a second AI call before nothing was said, which is why they took so long to reply.
+- **No stale status after they leave.** The visit no longer shows "Waiting for: the leader isn't in the game" once it's over.
+- **When you're there, they spawn close.** If no spot 5–12 m from you is free, a spot up to 22 m away is tried before they pull up further off and walk over. They had come from 53 m away and taken three minutes to start talking.
+
+**People in a job know which part is theirs.** A job's steps are written for you ("Get a pack of HVAC filters from the store clerk"), and they were passed to the people in it word for word, so Luis, who was handing the filters over, said he was there to pick them up, and Dariela, who asked for them, said she'd got them and was dropping them off at your place. Each person in a step now gets their own part in their own words ("you're the one handing the HVAC filter pack over: Jason is picking it up from you for Dariela"; "Jason is bringing you the HVAC filter pack"). The giver's note says the steps are yours, not theirs, and that they don't have the thing until you hand it over; that note is now kept in every prompt.
+
+**The person who gave you a job isn't surprised to see you.** Dariela was also told it was a chance run-in ("nobody planned this, you didn't expect them"), so she said "Didn't expect to see you here" and asked what brought you out. Anyone whose job you're on (offered, under way, or ended in the last 3 hours), or whose step you're on, no longer gets the chance run-in note, and the greeting tells the giver never to act surprised.
+
+**The mod's own cues aren't your requests.** A cue the mod sent an NPC ("Jason is walking up to you right now...") and a job's title were being recorded as things you'd asked them, so Dariela's prompt said you'd asked her for "Pick up HVAC filter for Dariela". Only your own words open a request now.
+
+**One reaction when a job ends.** Finishing the last step got two reactions from the giver (the step, then the whole job). The step's reaction is dropped when the job is done.
+
+**A hostile visitor in a car gets out and fights.** Eliezer Cortez came for a grudge, stopped 2 m from you and stayed in his car, so the fight never started. The order to get out had been sent only once. It's now sent again every 4 s, and after three tries the attack starts anyway: the game's own combat brings them out of the car (or has them fight from it).
+
+**Friends on an outing say goodbye.** A friend who joined you for a hangout now says goodbye (a short remark about the time you had) before heading off, instead of walking away without a word.
+
+**The horn.** A horn from another car (a visitor driving off) is now described as theirs, not yours. Debbie told you to stop leaning on the horn when it was someone else.
+
 ## 2.2.51
 
 **Names always fit the person.** A business visitor introduced herself as "Carla" while the game had spawned a man, Errol. The visit was written before anyone was spawned, and the model gave the visitors names.

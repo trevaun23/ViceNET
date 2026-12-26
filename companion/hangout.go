@@ -1049,7 +1049,7 @@ func hangoutEnded(q Quest, completed bool) {
 		return
 	}
 	h := q.Hangout
-	hangoutLetGo(h.Joined)
+	go hangoutLetGo(h.Joined) // (2.2.52) goodbyes take a few seconds: not held up here
 	people := append([]string{h.Organizer}, h.Participants...)
 	activities := map[string]bool{}
 	var places []string
@@ -1754,12 +1754,14 @@ func hangoutJoinTick(s *Snapshot) {
 }
 
 // hangoutLetGo: the companions an outing made go back to their own lives (not out of your car while you drive).
+// (2.2.52) each says goodbye first (a leaving remark about the time they had), then goes: they just walked off.
 func hangoutLetGo(keys []string) {
 	for _, k := range keys {
 		n := npcSnapshot(entOf(k))
 		if n.ID == "" || n.Deceased || !n.Following {
 			continue
 		}
+		hangoutGoodbye(n)
 		act("stop_following", n, "", "")
 		setFollowing(n.ID, false, false)
 		markDismissed(n.ID)
@@ -1821,5 +1823,25 @@ func hangoutAddPerson(n NPC, key, name, vnid string) {
 			saveQuestsLocked()
 		}
 		questMu.Unlock()
+	}
+}
+
+// hangoutGoodbye (2.2.52): a short goodbye to the player, said before they leave (waited for, up to 15 s).
+func hangoutGoodbye(n NPC) {
+	if !isConnected() {
+		return
+	}
+	trig := "(The outing with " + playerName() + " is over and you're heading off now. Say goodbye to them in your own voice: a short leaving remark about the time you had, maybe when you'll see them again.)"
+	said := make(chan struct{}, 1)
+	requestSpeak(P1Directed, "hangout-bye-"+n.ID, trig, 0, func(t *SpeechTurn) {
+		npcRespondT(n.ID, "player", trig, 1, t)
+		said <- struct{}{}
+	})
+	select {
+	case <-said:
+	case <-time.After(15 * time.Second):
+		return
+	}
+	for t0 := time.Now(); time.Since(t0) < 10*time.Second && pedSpeakingNow(n.ID); time.Sleep(300 * time.Millisecond) {
 	}
 }

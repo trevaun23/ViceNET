@@ -214,6 +214,9 @@ func bizPlayerChoice(said string) string {
 	if t == "" {
 		return ""
 	}
+	if bizStrongYesRe.MatchString(t) && !bizRefusalRe.MatchString(t) && !bizNoStartRe.MatchString(t) && !gunNegRe.MatchString(t) {
+		return "accept" // (2.2.52) "let's do it", "I agree", "here's the keys": a yes however short
+	}
 	if i, _ := lineImportance(t); i == 0 {
 		return "" // a greeting, thanks, an acknowledgement
 	}
@@ -224,7 +227,7 @@ func bizPlayerChoice(said string) string {
 		return "end"
 	case bizRefusalRe.MatchString(t):
 		return "refuse"
-	case bizAgreeRe.MatchString(t) && !gunNegRe.MatchString(t):
+	case bizSaysYes(t) && !gunNegRe.MatchString(t):
 		return "accept"
 	}
 	return ""
@@ -294,6 +297,10 @@ func bizWatchdog(ev *bizEvent) {
 	for {
 		time.Sleep(time.Second)
 		if ev.Result != nil && ev.Result.Load() != 0 {
+			return
+		}
+		if l.has("Over") || l.has("Resolved") { // (2.2.52) gone already: "waiting for the leader" was shown after they'd left
+			l.wait("")
 			return
 		}
 		el := time.Since(l.Created)

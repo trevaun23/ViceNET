@@ -867,7 +867,7 @@ func questGiverNotes(n NPC) []string {
 			}
 			steps = append(steps, fmt.Sprintf("%d. %s%s", i+1, objWords(q, o), mark))
 		}
-		base := fmt.Sprintf("You asked %s for this: %q. Why: %s. The steps: %s.", playerName(), q.Title, stripVNIDs(q.Summary), strings.Join(steps, "; "))
+		base := fmt.Sprintf("[YOUR JOB FOR %s] You asked %s to do this for you: %q. Why: %s. The steps are what %s does, not you: %s.%s", strings.ToUpper(firstWord(playerName())), playerName(), q.Title, stripVNIDs(q.Summary), playerName(), strings.Join(steps, "; "), giverSideNote(q))
 		switch q.Status {
 		case QPending:
 			out = append(out, base+" You texted it and are waiting for their answer.")
@@ -892,4 +892,54 @@ func moneyWords(v float64) string {
 		return "the money"
 	}
 	return fmt.Sprintf("$%.0f", v)
+}
+
+// giverSideNote (2.2.52): the giver's own side, said plainly. Dariela, who'd asked for filters, said "I got 'em.
+// Was just dropping 'em off at your place... saved you a trip" to the man bringing them.
+func giverSideNote(q Quest) string {
+	var bring []string
+	for _, o := range q.Objectives {
+		if (o.Type == "DeliverItem" || o.Type == "ReportBack") && stepActor(&q, o) == q.GiverID {
+			if it := pStr(o, "item"); it != "" {
+				bring = append(bring, it)
+			}
+		}
+		if o.Type == "AcquireItem" {
+			if it := pStr(o, "item"); it != "" {
+				bring = append(bring, it)
+			}
+		}
+	}
+	if len(bring) == 0 {
+		return " You don't do the steps yourself: you wait for them."
+	}
+	return fmt.Sprintf(" You don't have %s: %s is getting it and bringing it to you. When they hand it over, you take it and thank them; never say you got it or brought it.", bring[0], playerName())
+}
+
+// stepForPerson (2.2.52): a step in the words of someone in it, so they know which part is theirs. The steps are
+// written for the player ("Get a pack of HVAC filters from the store clerk"): Luis, the man handing them over, said
+// "just here to pick up some HVAC filters from the clerk inside".
+func stepForPerson(q Quest, o *QuestObjective, vn string) string {
+	pn := playerName()
+	item := firstNonEmpty(pStr(o, "item"), "it")
+	if vn == q.GiverID {
+		switch o.Type {
+		case "DeliverItem":
+			return fmt.Sprintf("%s is bringing you %s (you asked them to). You take it from them", pn, item)
+		case "ReportBack":
+			return fmt.Sprintf("%s is coming back to you to tell you how it went (the job you gave them)", pn)
+		}
+		return fmt.Sprintf("%s's step in the job you gave them: %s", pn, objWords(q, o))
+	}
+	switch o.Type {
+	case "AcquireItem":
+		return fmt.Sprintf("you're the one handing %s over: %s is picking it up from you for %s. You give it to them; you're not getting anything", item, pn, q.GiverName)
+	case "DeliverItem":
+		return fmt.Sprintf("%s is bringing you %s from %s. You take it", pn, item, q.GiverName)
+	case "CollectMoney":
+		return fmt.Sprintf("%s is collecting money you owe %s (%s)", pn, q.GiverName, moneyWords(pNum(o, "amount", 0)))
+	case "TransferMoney":
+		return fmt.Sprintf("%s is bringing you money (%s) from %s", pn, moneyWords(pNum(o, "amount", 0)), q.GiverName)
+	}
+	return fmt.Sprintf("%s's step (theirs, not yours): %s", pn, objWords(q, o))
 }

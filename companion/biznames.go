@@ -167,3 +167,19 @@ func bizSwapNames(t string, swap map[string]string) string {
 	}
 	return t
 }
+
+// crewmatesOf (2.2.52): the others who came with them on a business visit. People talk about a colleague standing
+// with them ("Tyrone's got the paperwork"); the "about someone right here" guardrail dropped Joel's yes twice for it.
+func crewmatesOf(id string) []string {
+	ev := bizVisitorOf(id)
+	if ev == nil {
+		return nil
+	}
+	var out []string
+	for _, x := range ev.IDs {
+		if x != id {
+			out = append(out, x)
+		}
+	}
+	return out
+}

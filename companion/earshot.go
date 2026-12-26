@@ -161,7 +161,9 @@ func aboutNameThird(text, first string) bool {
 		before := strings.Trim(sp[:m[0]], " \t\"“”'")
 		after := strings.Trim(sp[m[1]:], " \t\"“”")
 		// "Jason, ..." / "..., Jason." / "Hey Jason": said to them, not about them
-		vocative := before == "" && strings.HasPrefix(after, ",") ||
+		// (2.2.52) also after the end of a sentence: "Smart call. Tyrone, hand him the cash." is said TO Tyrone
+		startsSentence := before == "" || strings.HasSuffix(before, ".") || strings.HasSuffix(before, "!") || strings.HasSuffix(before, "?") || strings.HasSuffix(before, ":") || strings.HasSuffix(before, "*")
+		vocative := startsSentence && strings.HasPrefix(after, ",") ||
 			strings.HasSuffix(before, ",") && (after == "" || strings.HasPrefix(after, ".") || strings.HasPrefix(after, "!") || strings.HasPrefix(after, "?")) ||
 			regexp.MustCompile(`(?i)\b(hey|yo|oi|man|bro)$`).MatchString(before)
 		if !vocative {

@@ -1039,7 +1039,14 @@ func questReaction(a questAnnounce) {
 		if a.obj == nil {
 			return
 		}
-		what = "that part's done: " + objWords(q, a.obj)
+		// (2.2.52) the last step done is the whole job done: one reaction, not two (Dariela said thanks twice)
+		time.Sleep(1500 * time.Millisecond)
+		for _, lq := range allQuests() {
+			if lq.ID == q.ID && lq.Status != QInProgress && lq.Status != QAccepted {
+				return
+			}
+		}
+		what = "that part's done: " + objWords(q, a.obj) + " (" + playerName() + "'s part)"
 		if q.Current < len(q.Objectives) {
 			if nx := q.cur(); nx != nil && nx.Status == ObjActive {
 				what += ". Next: " + objWords(q, nx)

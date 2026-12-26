@@ -557,6 +557,10 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.52 added
+
+- `world_horn` event text names the car: "<who>, in another car, is leaning on their horn (not <player>)" when it isn't the player's car.
+
 ## What 2.2.51 added
 
 - `GET /api/v1/business/visit-log`: business visits planned, their history and what they set in motion (`consequences`).

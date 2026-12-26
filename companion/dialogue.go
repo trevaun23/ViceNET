@@ -1136,7 +1136,7 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 	// (2.1.85) the same for anyone else standing right there (one companion to another about a third who's right
 	// beside them): asked once more, then not said
 	if !combat && s != nil {
-		present := presentNames(s, []string{speaker, target})
+		present := presentNames(s, append([]string{speaker, target}, crewmatesOf(speaker)...))
 		if who := aboutPresentThird(speech, present); who != "" {
 			msgs := dialogueMessages(n, data)
 			msgs = append(msgs, Msg{Role: "assistant", Content: speech}, Msg{Role: "user", Content: who + " is RIGHT HERE and hears every word. That line talks about " + who + " as if they weren't there. Say it TO " + who + " (\"you\"), or say something else (same format), or answer NOTHING."})

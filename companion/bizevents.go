@@ -853,6 +853,22 @@ func bizSpotRightHere() (float64, float64, float64, bool) {
 			}
 		}
 	}
+	if !found { // (2.2.52) a little further and looser before giving up: "no spot near you was free" had them
+		// pull up 53 m off and take three minutes to start talking
+		for _, r := range []float64{14, 18, 11} {
+			for k := 0; k < 8; k++ {
+				a := back + float64((k+1)/2)*math.Pi/4*float64(1-2*(k%2))
+				cx, cy := P.X+r*math.Cos(a), P.Y+r*math.Sin(a)
+				sx, sy, sz, _, ok := pedSafeSpot(cx, cy, P.Z)
+				if !ok || math.Hypot(sx-cx, sy-cy) > 6 || math.Abs(sz-P.Z) > 3 {
+					continue
+				}
+				if d := math.Hypot(sx-P.X, sy-P.Y); d >= 5 && d <= 22 {
+					return sx, sy, sz, true
+				}
+			}
+		}
+	}
 	return fx, fy, fz, found
 }
 
@@ -1437,6 +1453,10 @@ func bizRun(p *bizPlan, ev *bizEvent, day string) {
 	end := func(outcome string, leave bool) {
 		if leave {
 			bizLeave(ev)
+		}
+		if ev.Life != nil { // (2.2.52) over: nothing left to wait for
+			ev.Life.stage("Over")
+			ev.Life.wait("")
 		}
 		bizMu.Lock()
 		p.Done = true

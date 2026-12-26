@@ -615,12 +615,12 @@ func runQuestGreet() {
 				continue
 			}
 			k := q.ID + "/" + o.ID
-			what := objWords(q, &o)
+			what := stepForPerson(q, &o, n.VNID) // (2.2.52) their part, in their words
 			var trig string
 			if q.GiverID == n.VNID {
-				trig = fmt.Sprintf("(%s is walking up to you right now: you sent them on your job (%s) and this step is: %s. You see them coming: call out first, a short line that greets them like you were waiting for them and goes straight to it.)", playerName(), q.Title, what)
+				trig = fmt.Sprintf("(%s is walking up to you right now: you sent them on your job (%s): %s. You were waiting for them: call out first, a short line that greets them like you were expecting them and goes straight to it. Never act surprised to see them or ask what brings them here.)", playerName(), q.Title, what)
 			} else {
-				trig = fmt.Sprintf("(%s is walking up to you right now: %s sent them to you for this: %s. You spot them first: call out, one short line, so they know you're the one they're looking for: you're expecting someone from %s, and what it's about. In your own voice.)", playerName(), q.GiverName, what, firstWord(q.GiverName))
+				trig = fmt.Sprintf("(%s is walking up to you right now: %s sent them to you. Your part: %s. You spot them first: call out, one short line, so they know you're the one they're looking for: you're expecting someone from %s, and what it's about. In your own voice.)", playerName(), q.GiverName, what, firstWord(q.GiverName))
 			}
 			// (2.2.15) the line is made ahead while you're still coming (within 50 m), so it's ready the moment you're
 			// close (it took 22 s and your "hey" came first); it's owed until said: if you speak first, their answer
