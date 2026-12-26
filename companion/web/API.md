@@ -557,6 +557,11 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.48 added
+
+- Plugin command `ROADSIDE <req> <x,y,z>` → `{"t":"roadside","req":..,"ok":..,"x":..,"y":..,"z":..}`: the game's point at the side of the road (GET_POSITION_BY_SIDE_OF_ROAD).
+- Business visit plans: each outcome's `follow_up` becomes a mission (source `business:followup`) when the visit ends that way.
+
 ## What 2.2.47 added
 
 - ACTION lines: settings may also be written `key=value` or `KEY: value` after the action's name; a key ending in "?" is read without it.

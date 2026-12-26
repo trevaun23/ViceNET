@@ -28,7 +28,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.2.47"
+#define VN_VERSION "2.2.48"
 
 namespace {
 
@@ -11427,6 +11427,18 @@ void handleLine(char* line) {
         Out& o = g_out; o.reset();
         o.ch('{'); o.key("t"); o.str("node"); o.key("req"); o.str(req); o.kb("ok", ok && (np[0] != 0 || np[1] != 0));
         o.kf("x", np[0]); o.kf("y", np[1]); o.kf("z", np[2]); o.kf("h", hd[0]); o.ch('}');
+        sendLine();
+    } else if (sstarts(cmd, "ROADSIDE")) {
+        // (2.2.48) ROADSIDE <req> <x,y,z>: the game's own point at the side of the road nearest there
+        // (GET_POSITION_BY_SIDE_OF_ROAD): where a car can be left at the kerb, out of the lanes, on any width of road
+        char* req = nextField(s);
+        Vector3 c = parseXYZ(nextField(s));
+        alignas(16) float sp[4] = {0, 0, 0, 0};
+        constexpr uint64_t N_SIDE_OF_ROAD = 0x737FF61BE90B904Eull;
+        bool ok = nativeOk(N_SIDE_OF_ROAD) && vh::invoke<bool>(N_SIDE_OF_ROAD, v3(c.x, c.y, c.z), -1, reinterpret_cast<Any>(sp));
+        Out& o = g_out; o.reset();
+        o.ch('{'); o.key("t"); o.str("roadside"); o.key("req"); o.str(req); o.kb("ok", ok && (sp[0] != 0 || sp[1] != 0));
+        o.kf("x", sp[0]); o.kf("y", sp[1]); o.kf("z", sp[2]); o.ch('}');
         sendLine();
     } else if (sstarts(cmd, "PEDSAFE")) {
         // (2.2.9) PEDSAFE <req> <x,y,z> <flags>: the game's own safe spot for a person near there: on its ped

@@ -139,6 +139,11 @@ func intelQuestShaped(giverKey string, sh *intelShape) (string, error) {
 			givers = append(givers, n)
 		}
 	}
+	if sh != nil && sh.FollowUp { // (2.2.48) the visitor you just dealt with: whoever they are
+		if n, ok := personaByKey(giverKey); ok && n.VNID != "" && !n.Deceased {
+			givers = append(givers, n)
+		}
+	}
 	if len(givers) == 0 {
 		return "", fmt.Errorf("no contact to give a job")
 	}
@@ -179,6 +184,38 @@ func intelQuestShaped(giverKey string, sh *intelShape) (string, error) {
 				if err == nil {
 					startEncounterQuest(c.ID)
 					return c.ID, nil
+				}
+				dropMissionPeople(q.NewPeople)
+				lastErr = err
+				msgs = append(msgs, Msg{Role: "assistant", Content: out}, Msg{Role: "user", Content: "That job can't be used: " + err.Error() + ". Fix exactly that and answer the whole JSON again (same format), using only the people, places and steps listed."})
+				continue
+			}
+			if sh != nil && sh.FollowUp { // (2.2.48) agreed already, in person: taken on at once
+				q.Source = "business:followup"
+				c, err = createQuest(q, q.Source)
+				if err == nil {
+					questMu.Lock()
+					if x := questByID[c.ID]; x != nil {
+						x.OfferText = strings.TrimSpace(firstNonEmpty(offer, x.Summary))
+						x.OfferedAt = time.Now()
+						x.setStatus(QPending, "what comes of a business visit, agreed in person")
+						saveQuestsLocked()
+					}
+					questMu.Unlock()
+					if _, err = decideQuest(c.ID, "accept", ""); err == nil {
+						return c.ID, nil
+					}
+					if strings.Contains(err.Error(), "going already") { // your mission limit: it waits as an offer made in person
+						ipMu.Lock()
+						ipOffers[c.GiverKey] = c.ID
+						ipMu.Unlock()
+						if cq, ok := questCopy(c.ID); ok {
+							questNotice(cq, "Asked for help", cq.Title+" (you have missions going: take it on when you're ready)")
+							questEvent("quest_offered", cq, string(QDraft), "in person")
+						}
+						return c.ID, nil
+					}
+					_, _ = cancelQuest(c.ID, "couldn't be started")
 				}
 				dropMissionPeople(q.NewPeople)
 				lastErr = err
