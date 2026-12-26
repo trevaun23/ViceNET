@@ -1,5 +1,27 @@
 # ViceNet changelog
 
+## 2.2.43
+
+**Hangouts match what was said.** Whitney proposed "that new taco spot in Little Haiti", and the hangout went to Burger Shot downtown. The places IntelEngine was given were the usual job list near her, with nothing in Little Haiti. Now the plan gets its own list:
+- the kind of place their words call for (food for tacos, a bar for drinks, a beach, a café), in the area they named first, then the right kind nearby;
+- a plan that names an area with fitting places is sent back to be rewritten when it uses a place outside that area;
+- once the hangout starts, the organiser, if they're with you, says the plan as it really is, naming the place ("we'll hit X instead"). Their notes name the real places from then on.
+
+**Markers and route from the start.** A hangout agreed in person wasn't tracked, so no waypoint or route was set until someone set your GPS by hand. Now:
+- every hangout is tracked when it starts, the route goes to the first step at once, and its map icon shows within 2 s;
+- the start notice names the first step and says it's marked on your map;
+- if the plan takes more than 4 s to write, one notice says it's being put together and the marker will show in a few seconds.
+
+**Getting food or drinks counts however you do it.** The step heard only a cash purchase. A meal bought next door at Maximo Grill and handed to Whitney left it stuck, because the game showed no cash change. Now any of these counts within 150 m (490 ft) of the place, at any time during the outing (even before that step came up):
+- buying anything;
+- handing anything to someone on the outing;
+- eating or drinking there;
+- the game seeing you out for food or drinks with them.
+
+It doesn't have to be the item the step names. Purchases paid from the bank on foot count as purchases too. Time together counts within 75 m (250 ft) of the place: next door, the lot or the sidewalk.
+
+**Quest copies no longer share step data with the live quest.** A step's details were shared between a mission and the copies made of it for reading, so reading one while its step was being updated was unsafe. Each copy now has its own. This affects every mission, not just hangouts.
+
 ## 2.2.42
 
 **Hangouts by text.** Asking someone by text to hang out or make a plan didn't start a hangout. Their reply was treated as an ordinary meet-up, which was held for a time ("MeetPlayer held: no time agreed yet").

@@ -72,6 +72,12 @@ func detectPlayerActions(prev, cur *Snapshot) {
 		playerSeenEvent(cur, "player_atm", fmt.Sprintf("%s took $%s cash out of an ATM", playerName(), commas(int(dc))), map[string]any{"amount": dc, "kind": "withdraw"})
 	case dc < 0 && db > 0 && db == -dc:
 		playerSeenEvent(cur, "player_atm", fmt.Sprintf("%s put $%s into the bank at an ATM", playerName(), commas(int(-dc))), map[string]any{"amount": -dc, "kind": "deposit"})
+	case dc == 0 && db < 0 && !cp.Veh && -db <= 250000: // (2.2.42) paid from the bank on foot (a card at a counter): a purchase too
+		if buyPend != nil && !buyPend.reported && time.Since(buyPend.at) < 4*time.Second {
+			buyPend.amount += -db
+		} else {
+			buyPend = &pendingBuy{amount: -db, at: time.Now(), x: cp.X, y: cp.Y, z: cp.Z, place: shopNear(cp.X, cp.Y), hpBefore: cp.HP, wpnBefore: cp.Wpn}
+		}
 	case dc < 0 && db == 0 && !cp.Veh && -dc <= 250000:
 		// a purchase (on foot, the wallet only): reported a moment later, once health or a weapon could follow
 		if buyPend != nil && !buyPend.reported && time.Since(buyPend.at) < 4*time.Second {

@@ -557,6 +557,12 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.43 added
+
+- `PurchaseRefreshments` is done by any of the following within 150 m of its place during the outing: a purchase (`player_bought`, now also paid from the bank on foot), an `item_given` / `item_handed` from the player to someone on the hangout, or an `activity_recognized` / `player_activity` saying they're out for food or drinks or ate or drank. Its `radius` is at least 150.
+- `SpendTimeTogether`'s radius is at least 75.
+- A hangout is `tracked` from its start.
+
 ## What 2.2.42 added
 
 - `GET /api/v1/hangouts`: `templates` (each with `id`, `name`, `activity`, `tier`, `steps` and `seed`), `plans` (the latest 30 outing ideas, each with organizer, text, activity, template, `when`, `by_text`, status, why and `quest_id`), and `templates_ok`.
