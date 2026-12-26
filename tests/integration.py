@@ -449,7 +449,7 @@ try:
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto("http://127.0.0.1:18080/")
         pg.wait_for_timeout(800)
-        assert pg.evaluate("location.hash") == "#setup", "setup wizard on first open"
+        assert pg.evaluate("location.pathname") == "/setup", "setup wizard on first open"
         pg.click("text=Set up ViceNet"); pg.wait_for_timeout(500)
         assert pg.locator(".wzcard").count() >= 8, "LLM cards"
         assert pg.locator(".logo .mono").count() >= 1, "initials fallback for missing logos"
@@ -463,7 +463,7 @@ try:
         st = api("/api/settings")
         assert st["key_talk"] == (0x54 | 0x100 | 0x200) and st["setup_done"] and st["tts_engine"] == "windows", (st["key_talk"], st.get("setup_done"))
         pg.reload(); pg.wait_for_timeout(800)
-        assert pg.evaluate("location.hash") != "#setup", "wizard not shown again"
+        assert pg.evaluate("location.pathname") != "/setup", "wizard not shown again"
         pg.evaluate("h => location.hash = h", "#settings"); pg.wait_for_timeout(900)
         assert pg.locator(".sdesc").count() > 20, "descriptions written out"
         pg.fill("#set-q", "subtitle"); pg.wait_for_timeout(200)

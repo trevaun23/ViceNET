@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-const version = "2.2.50"
+const version = "2.2.51"
 
 var (
 	baseDir string // ...\mods\ViceNet
@@ -97,6 +97,7 @@ func main() {
 	go sxLoadLoop()
 	go runProtection()  // (2.2.39) friendly contact protection, fear and fight state
 	go runHangouts()    // (2.2.41) hangout surprises and friends' invitations
+	go runTimeline()    // (2.2.51) the save chain's timeline: an earlier save loaded is noticed
 	go runThreatReact() // (2.2.50) ViceNet's people who aren't with you: the game's reactions when you're attacked, friends fight for you
 	go func() {         // (2.2.39) memories written with their events, checked against them once loaded
 		time.Sleep(20 * time.Second)

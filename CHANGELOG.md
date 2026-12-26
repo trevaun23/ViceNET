@@ -1,5 +1,41 @@
 # ViceNet changelog
 
+## 2.2.51
+
+**Names always fit the person.** A business visitor introduced herself as "Carla" while the game had spawned a man, Errol. The visit was written before anyone was spawned, and the model gave the visitors names.
+- Business visit plans no longer name the visitors or give their sex.
+- Once the crew are there and named, any name the plan made up for them is replaced with the real ones, in order (the first goes to the leader). This covers the opener, purpose, deal, both endings and the outcomes.
+- Everywhere else a name comes from text, it can't land on a ped of the other sex:
+  - a friend called by name is spawned as the matching sex;
+  - a mission's new person takes the sex of their name;
+  - a bio or persona name of the other sex is refused, and the ped keeps its own.
+- This uses ViceNet's name lists plus common first names. A name that isn't on them, or is used for both sexes, isn't checked.
+
+**Business visits set things in motion.** What happens in a visit now carries on afterwards.
+- **Threats become real.** "Say no and we call the VCPD": refuse them, and the VCPD comes to the place later that day as a police visit (the next morning if it's late). Crews you turn away come back with more people.
+- **Every visit has more ways to end:**
+  - You kill one of them: payback from a crew, the police from anyone else.
+  - You came, then left before it was settled: they come back about it.
+  - You point a gun at one of them for a few seconds: a crew fights, anyone else backs off, leaves and calls the VCPD.
+- **Leaving after agreeing isn't leaving early.** If you agreed and went off to do what was asked, it ends as agreed.
+- **Visits remember the place.** The next visit at a place is planned knowing earlier visits there, what they set in motion, and recent fights within a few blocks.
+- **New "Business visits" tab** on Missions & Hangouts: what's coming, how each visit went, and what each one set in motion.
+
+**Loading an earlier save.** ViceNet now keeps a timeline of real time against game time for the save chain. When the game's clock comes back more than 30 game minutes behind the furthest point ViceNet has seen, it asks once, in game and on the dashboard: wipe everything that hasn't happened yet?
+- **Yes** removes what ViceNet wrote after the moment the game last stood at that time: memories, diary entries, missions and hangouts, business visit records and what they set in motion.
+- **No** keeps everything and doesn't ask again for that point.
+- Not wound back: relationships, people met since (they stay, without the memories), and BuckMe money.
+
+**People stop further away when they walk up to you.** Visitors, friends and business visit leaders now stop 6.6 m from you, 5 m further than before. You can set this on the dashboard (1.6–15 m). The TALK prompt still needs you to walk up close.
+
+**Dashboard.**
+- **Real page addresses.** Every page has its own address (`/plugins`, `/npc/<id>/memories`) instead of `#plugins`. Old `#` links still work, and so do the browser's Back and Forward buttons.
+- **Page names and loading.** The browser tab shows which page you're on. Heavier pages show a loading screen instead of the last page.
+- **Open sections stay open.** Refreshes no longer close what you opened: the IntelEngine page's "Quest stages" closed every 4 seconds.
+- **YAML folders.** Buttons on Actions and Triggers open the actions and triggers YAML folders in File Explorer.
+- **Edit memories and diaries.** You can edit or delete memories and diary entries by hand on an NPC's Memories tab.
+- **Uninstall local Whisper.** The local Whisper (speech-to-text) can now be uninstalled: it stops and its folder (whisper.cpp and the models) is deleted.
+
 ## 2.2.50
 
 **ViceNet's people react when you're attacked, and your friends fight for you.** Debbie, let go a minute earlier and walking to her car, stood through a nemesis ambush with no fear and no help. Three things held her:

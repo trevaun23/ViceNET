@@ -28,7 +28,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.2.50"
+#define VN_VERSION "2.2.51"
 
 namespace {
 
@@ -1339,6 +1339,7 @@ bool g_compFight = true;  // (2.0.72) every companion joins your fights (FORM's 
 // area, a sphere of g_cnAdv around you (g_cnStop is no longer used)
 bool g_combatNav = true;
 float g_cnAdv = 10.f, g_cnStop = 4.f;
+float g_apprPlayerStop = 6.6f;  // (2.2.51) APPRSTOP: how far from the player someone walking up to them stops
 float segDist(const Vector3& q, const Vector3& a, const Vector3& b) {
     float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     float l2 = dx * dx + dy * dy + dz * dz;
@@ -5744,7 +5745,8 @@ void runAction(const char* name, const Entity& p, const Entity& target, const ch
         // and made the game plan it again, over and over.
         // (2.2.26) through the locomotion controller: the route planner the whole way, kept while they're on their
         // way, stopped short of the person and turned to them (locoTick)
-        if (!locoRequest(p, L_ENTITY, t, v3(0.f, 0.f, 0.f), sp, 1.6f, "approach", 50) && nativeOk(N_TURN_TO_FACE)) turnToFace(p, t, 2500);
+        // (2.2.51) walking up to the player: they stop further off (6.6 m by default, set on the dashboard)
+        if (!locoRequest(p, L_ENTITY, t, v3(0.f, 0.f, 0.f), sp, t == me ? g_apprPlayerStop : 1.6f, "approach", 50) && nativeOk(N_TURN_TO_FACE)) turnToFace(p, t, 2500);
         if (t == me) spaceAdd(p);  // (2.2.21)
         else talkHold(p, 45000);   // (2.2.26) a companion walking over to someone else: the follow waits
     } else if (sstarts(name, "talk_hold")) {
@@ -11073,6 +11075,10 @@ void handleLine(char* line) {
         if (g_cnStop > g_cnAdv - 2.f) g_cnStop = g_cnAdv - 2.f;
         char* ct = nextField(s);
         if (*ct) g_copsTargetComps = ct[0] == '1';  // (2.1.38) the police fight your companions too
+    } else if (sstarts(cmd, "APPRSTOP")) {
+        // (2.2.51) APPRSTOP <tenths of a metre>
+        int t10 = int(parseI(nextField(s)));
+        g_apprPlayerStop = t10 < 16 ? 1.6f : (t10 > 150 ? 15.f : float(t10) / 10.f);
     } else if (sstarts(cmd, "PHONEANIM")) {
         // PHONEANIM 1|0: the player holds a phone (stand-cellphone scenario) while the ViceNet phone is open
         Entity me = PLAYER::PLAYER_PED_ID();

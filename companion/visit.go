@@ -839,7 +839,7 @@ func runVisit(v *Visit) {
 			return
 		case v.companion && !p.Veh:
 			continue // following you: the follow task brings them over
-		case d <= 4:
+		case d <= 4 || (v.Target == "player" && d <= approachArriveM()): // (2.2.51) they stop further off from you
 			v.State = "arrived"
 			visitOnWay.Delete(v.Ent)
 			// (1.21) they say something about why they came (the texts), then stay with the player

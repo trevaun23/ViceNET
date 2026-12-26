@@ -225,6 +225,7 @@ type Config struct {
 	CompanionCombatNav            bool             `json:"companion_combat_nav"`        // (2.1.38) in a fight companions keep to the player's side
 	CombatLeashM                  int              `json:"combat_leash_m"`              // farther than this from the player in a fight: brought back
 	CombatCircle245               bool             `json:"combat_circle_245,omitempty"` // (2.2.45) the closer default circle applied once
+	ApproachPlayerStopM           float64          `json:"approach_player_stop_m"`      // (2.2.51) someone walking up to talk to you stops this far off
 	FriendsDefend                 bool             `json:"friends_defend"`              // (2.2.50) people who are your friends (not companions) fight whoever attacks you
 	BystandersReact               bool             `json:"bystanders_react"`            // (2.2.50) ViceNet's people who aren't with you react to danger as the game would
 	Defend250                     bool             `json:"defend_250,omitempty"`        // (2.2.50) the two above switched on once
@@ -665,6 +666,7 @@ func defaultConfig() *Config {
 		CompanionCombatNav:            true,
 		CombatLeashM:                  6, // (2.2.45) a close circle (was 10)
 		CombatCircle245:               true,
+		ApproachPlayerStopM:           6.6,
 		FriendsDefend:                 true,
 		BystandersReact:               true,
 		Defend250:                     true,
@@ -1287,6 +1289,13 @@ func loadConfig(dir string) {
 	if c.CombatBackM <= 0 || c.CombatLeashM <= 0 { // (2.1.38) new settings
 		c.CombatBackM, c.CombatLeashM = 4, 6
 	}
+	if c.ApproachPlayerStopM <= 0 { // (2.2.51) new: 5 m further than the old 1.6 m
+		c.ApproachPlayerStopM = 6.6
+	} else if c.ApproachPlayerStopM < 1.6 {
+		c.ApproachPlayerStopM = 1.6
+	} else if c.ApproachPlayerStopM > 15 {
+		c.ApproachPlayerStopM = 15
+	}
 	if !c.Defend250 { // (2.2.50) new settings, on
 		c.FriendsDefend, c.BystandersReact, c.Defend250 = true, true, true
 	}
@@ -1622,3 +1631,6 @@ func versionLess(a, b string) bool {
 	}
 	return false
 }
+
+// approachArriveM (2.2.51): someone walking up to the player counts as there within this (their stop, plus a margin).
+func approachArriveM() float64 { return C().ApproachPlayerStopM + 1.5 }

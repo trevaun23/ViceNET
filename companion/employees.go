@@ -98,6 +98,7 @@ type staffStore struct {
 	Ledgers    map[string]*Ledger    `json:"ledgers"`               // (2.1.60) place (lower case) -> what its manager keeps
 	WorkLog    []WorkEntry           `json:"work_log"`              // (2.1.60) what happened at work (the bad days)
 	BizHistory []BizVisit            `json:"biz_history,omitempty"` // (2.1.93) the business visits so far (newest last)
+	BizConseq  []BizConsequence      `json:"biz_conseq,omitempty"`  // (2.2.51) what a visit set in motion (the police called, payback, a return)
 	PlaceInfo  map[string]string     `json:"place_info,omitempty"`  // (2.2.11) place (lower case) -> what the player wrote about it
 	// (2.2.38) where each place written about is (its stable identity): the text still applies when the place is
 	// named differently (a workplace renamed, "La Casita" vs "La Casita, Little Havana")

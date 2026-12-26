@@ -164,6 +164,12 @@ func bringFriendAtMode(n NPC, pedID, ask, wantName string, at *[3]float64, byAct
 	if base == "" {
 		base = modelNameFor(p.MK)
 	}
+	// (2.2.51) a friend called by name is the sex the name is ("Tasha" never comes as a man)
+	if wf := friendFirstName(wantName); wf != "" {
+		if m, known := nameSex(wf); known && !strings.Contains(" "+strings.ToLower(ask)+" ", map[bool]string{true: " man ", false: " woman "}[m]) {
+			ask = strings.TrimSpace(ask + map[bool]string{true: " man", false: " woman"}[m])
+		}
+	}
 	name := pickFriendModel(base, ask)
 	if name == "" {
 		return "", fmt.Errorf("no ped model fits %q", ask)
@@ -222,6 +228,10 @@ func bringFriendAtMode(n NPC, pedID, ask, wantName string, at *[3]float64, byAct
 		}
 	}
 	wantFirst := friendFirstName(wantName)
+	if f := getNPC(id); f != nil && wantFirst != "" && !nameFitsSex(wantFirst, f.Male) {
+		docWrite("friend", fmt.Sprintf("%s: the friend who came is a %s, so not %q: their own name", n.Name, map[bool]string{true: "man", false: "woman"}[f.Male], wantFirst))
+		wantFirst = "" // (2.2.51) never a name of the other sex on them
+	}
 	if f := getNPC(id); f != nil && wantFirst != "" {
 		// the name the NPC used for them, kept through persisting (KeepFirst)
 		withNPC(id, func(x *NPC) {
@@ -608,8 +618,10 @@ func nameFriendWhenSeen(id, first, model, host string) {
 			continue
 		}
 		withNPC(id, func(x *NPC) {
-			x.First = first
-			x.KeepFirst = true
+			if nameFitsSex(first, x.Male) { // (2.2.51) never a name of the other sex
+				x.First = first
+				x.KeepFirst = true
+			}
 			if x.ModelName == "" {
 				x.ModelName = model
 			}

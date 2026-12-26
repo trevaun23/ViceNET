@@ -557,6 +557,16 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.51 added
+
+- `GET /api/v1/business/visit-log`: business visits planned, their history and what they set in motion (`consequences`).
+- `GET /api/v1/rollback` / `POST /api/v1/rollback {"wipe": true|false}`: an earlier save loaded, and the answer to it.
+- `POST /api/v1/open-folder {"what": "actions"|"triggers"|"saves", "name": "File.yaml"}`: opens it in File Explorer (Windows).
+- `POST /api/fw/memory/edit {"id", "content"}`, `POST /api/fw/diary/edit {"key", "time", "text"|"delete": true}`.
+- `POST /api/fw/whisper/uninstall`: stops local Whisper and deletes its folder.
+- Plugin command `APPRSTOP <tenths of a metre>`: how far from the player someone walking up to them stops. Config `approach_player_stop_m` (default 6.6).
+- Dashboard pages are served at their own paths (`/plugins`, `/npc/<id>/memories`); `#` links are converted.
+
 ## What 2.2.50 added
 
 - Plugin command `ACT react <id> <threat>`: ViceNet's holds on them go (event block, calm, keep-task, tasks on foot) so the game's reactions take over. Never a companion.

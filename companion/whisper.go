@@ -497,3 +497,43 @@ func unzip(src, dest string) error {
 	}
 	return nil
 }
+
+// uninstallWhisper (2.2.51): the local Whisper stopped, auto-start off, and its folder (whisper.cpp and the
+// models) deleted. Push-to-talk stays set to local Whisper until another speech-to-text is picked (the To-do list
+// says it's not installed, with the install button).
+func uninstallWhisper() (int64, error) {
+	whMu.Lock()
+	busy := whInstalling
+	whMu.Unlock()
+	if busy {
+		return 0, errors.New("it's being installed right now: wait for that to finish")
+	}
+	updateConfig(func(c *Config) { c.WhisperAutoStart = false })
+	stopWhisper()
+	dir := whisperDir()
+	if filepath.Base(dir) != "whisper" || filepath.Dir(dir) != baseDir {
+		return 0, errors.New("unexpected Whisper folder: " + dir)
+	}
+	var size int64
+	_ = filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
+		if err == nil && !info.IsDir() {
+			size += info.Size()
+		}
+		return nil
+	})
+	var err error
+	for try := 0; try < 5; try++ { // the server can take a moment to let go of its files
+		if err = os.RemoveAll(dir); err == nil {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	if err != nil {
+		return 0, err
+	}
+	whMu.Lock()
+	whErr = ""
+	whMu.Unlock()
+	logf("local Whisper uninstalled: %s deleted (%.0f MB)", dir, float64(size)/1048576)
+	return size, nil
+}

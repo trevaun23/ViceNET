@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"path"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -39,6 +40,15 @@ func runWeb() {
 	fsrv := http.FileServer(http.FS(sub))
 	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store") // (2.0.17) a new ViceNet always shows its new dashboard
+		// (2.2.51) a page's own address (/plugins, /npc/<id>/memories) is the dashboard too: it routes itself
+		if r.Method == http.MethodGet && r.URL.Path != "/" && !strings.HasPrefix(r.URL.Path, "/api") && !strings.Contains(path.Base(r.URL.Path), ".") {
+			b, err := webFS.ReadFile("web/index.html")
+			if err == nil {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = w.Write(b)
+				return
+			}
+		}
 		fsrv.ServeHTTP(w, r)
 	}))
 	api(mux)
@@ -54,6 +64,7 @@ func runWeb() {
 	webSocial(mux)        // (2.2.28)
 	webDialogueTraces(mux)
 	webMemFilter(mux)     // (2.2.40) memory eligibility and the opt-in cleanup
+	webMemEdit(mux)       // (2.2.51) memories and diary entries edited or removed by hand
 	webPlayerReplies(mux) // (2.2.40) every line you said to someone, answered or why not
 	webClothRigs(mux)     // (2.2.41) clothing rig compatibility
 	webOutfitTx(mux)      // (2.2.41) outfit transaction records

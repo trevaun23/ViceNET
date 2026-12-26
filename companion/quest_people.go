@@ -61,6 +61,9 @@ func newMissionPerson(p intelNewPerson, why string) (string, error) {
 		return "", fmt.Errorf("new person %q: %s is someone who already exists: pick another name", p.Key, name)
 	}
 	male := strings.HasPrefix(strings.ToLower(strings.TrimSpace(p.Gender)), "m")
+	if m, known := nameSex(name); known && m != male { // (2.2.51) the name decides: it's what everyone says
+		male = m
+	}
 	mk, model, ok := ambientLook(male, [2]float64{}, false)
 	if !ok {
 		return "", fmt.Errorf("new person %q: no ordinary look of that gender seen in the game yet", p.Key)
