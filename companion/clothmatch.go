@@ -336,6 +336,7 @@ func parseClothDesc(desc string) cmQuery {
 	d := clothPhrases.Replace(strings.ToLower(desc))
 	var q cmQuery
 	q.cats = map[string]bool{}
+	shortAdj := false // (2.2.46) "short" (not "shorts") said of another piece: "short red dress" is a dress, not shorts
 	for _, w := range cmWord.FindAllString(d, -1) {
 		if cmStop[w] {
 			continue
@@ -343,8 +344,9 @@ func parseClothDesc(desc string) cmQuery {
 		s := cmStem(w)
 		switch {
 		case clothKinds[s].cats != nil || clothKinds[s].hit != nil:
-			if q.kind == "" || len(clothKinds[s].hit) > 0 && len(clothKinds[q.kind].hit) == 0 {
+			if q.kind == "" || len(clothKinds[s].hit) > 0 && len(clothKinds[q.kind].hit) == 0 || (shortAdj && q.kind == cmStem("short")) {
 				q.kind = s
+				shortAdj = w == "short"
 			}
 		case colourFamily(w) != "":
 			q.colours = append(q.colours, colourFamily(w))

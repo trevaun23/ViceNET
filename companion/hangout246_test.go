@@ -144,3 +144,44 @@ func TestHangoutNoMeetingWhoIsWithYou(t *testing.T) {
 	settleHangout(c.ID)
 	refreshPeers()
 }
+
+func TestActionKeyValueParams(t *testing.T) {
+	sp, a, p := splitAction("*unzips* Don't peek.\n\nACTION: ChangeOutfitItem off?=Square Scoop Sports Bra, Black wear=Red Dress")
+	if a != "ChangeOutfitItem" || p["off"] != "Square Scoop Sports Bra, Black" || p["wear"] != "Red Dress" || strings.Contains(sp, "ACTION") {
+		t.Fatalf("%q %q %v", sp, a, p)
+	}
+	_, a, p = splitAction("Alright.\nACTION: ChangeOutfitItem WEAR: black suit")
+	if a != "ChangeOutfitItem" || p["wear"] != "black suit" {
+		t.Fatalf("%q %v", a, p)
+	}
+	_, a, p = splitAction(`Sure.` + "\n" + `ACTION: ChangeOutfitItem PARAMS: {"off?": "Clothing 73AF367D", "wear": "red dress"}`)
+	if a != "ChangeOutfitItem" || p["off"] != "Clothing 73AF367D" {
+		t.Fatalf("%q %v", a, p)
+	}
+	if _, a, _ := splitAction("Fine.\nACTION: FollowPlayer"); a != "FollowPlayer" {
+		t.Fatal(a)
+	}
+}
+
+func TestWearAsked(t *testing.T) {
+	for in, want := range map[string]string{
+		"yeah go ahead and put on a red dress":       "red dress",
+		"go ahead and put on a short red dress babe": "short red dress",
+		"wear the black heels":                       "black heels",
+		"put it on":                                  "",
+		"I like your dress":                          "",
+	} {
+		if got := wearAsked(in); got != want {
+			t.Errorf("%q → %q, want %q", in, got, want)
+		}
+	}
+	if !npcRefuses("*laughs* Nah, not today.") || npcRefuses("Fine. Lemme see what I got.") {
+		t.Fatal("refusal")
+	}
+}
+
+func TestClothListKeepsColour(t *testing.T) {
+	if got := clothNamesToIDs("Square Scoop Sports Bra, Black, red heels"); got != "Square Scoop Sports Bra Black, red heels" {
+		t.Fatal(got)
+	}
+}

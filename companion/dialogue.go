@@ -1372,6 +1372,23 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 		action, params = "GiveItemToPlayer", map[string]string{"item": "bag", "_forced": "1"}
 		docWrite("action", n.Name+": you asked for your bag back (\""+truncate(playerWordsIn(trigger), 60)+"\"), so they hand it over")
 	}
+	// (2.2.47) their offer ran out, and you've come round to it ("sure, let's do it now, let's go"): it's back on
+	if target == "player" && !onPhone && (action == "" || strings.EqualFold(action, "NONE")) && !npcRefuses(speech) && reviveAsked(playerWordsIn(trigger)) {
+		if q, ok := revivableQuest(n.VNID); ok {
+			if _, active := activeHangoutOf(n.Key); !active {
+				action, params = "ReviveQuest", map[string]string{"_forced": "1"}
+				docWrite("action", n.Name+": you said you'll do "+q.Title+" after all, so ReviveQuest runs")
+			}
+		}
+	}
+	// (2.2.46) you asked them to put something on ("put on a red dress", "wear the black heels") and they went along
+	// with it without an outfit action (Debbie said she'd change, twice, and nothing happened): it's put on
+	if target == "player" && !onPhone && (action == "" || strings.EqualFold(action, "NONE")) && !npcRefuses(speech) {
+		if item := wearAsked(playerWordsIn(trigger)); item != "" {
+			action, params = "ChangeOutfitItem", map[string]string{"wear": item, "_forced": "1"}
+			docWrite("action", n.Name+": you asked them to put on "+item+", so ChangeOutfitItem runs")
+		}
+	}
 	// (2.1.61) you offered them a job: the hiring form opens, whatever they said back (questions about the pay, the
 	// hours, what the work is: those get answered while you fill it in, and Deny is always there). The AI kept
 	// asking question after question instead of choosing HireNPC. Once per person every 3 minutes.

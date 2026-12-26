@@ -340,6 +340,7 @@ func questPersonNote(n NPC) []string {
 	}
 	var out []string
 	out = append(out, questGiverNotes(n)...) // (2.2.10) the jobs they gave, in full
+	out = append(out, lapsedQuestNote(n)...) // (2.2.47) an offer of theirs that ran out: they know, and it can come back
 	for _, st := range liveSteps() {
 		q, o := st.q, st.o
 		if q.GiverID == n.VNID {
