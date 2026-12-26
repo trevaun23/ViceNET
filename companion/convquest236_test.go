@@ -224,6 +224,12 @@ func TestBizDecisionNeedsPlayersWords(t *testing.T) {
 		t.Fatal("an NPC can't declare that the player agreed")
 	}
 	notePlayerLineTo("ped-biz", "Fine, deal. I'll pay.")
+	if ok, _ := bizDecisionOK(ev, true, false); ok {
+		t.Fatal("(2.2.44) not before they've said what they want")
+	}
+	bizTalkMu.Lock()
+	bizSaid[ev] = time.Now() // they said it
+	bizTalkMu.Unlock()
 	if ok, _ := bizDecisionOK(ev, true, false); !ok {
 		t.Fatal("the player's own yes counts")
 	}

@@ -155,6 +155,19 @@ func activeHangoutOf(key string) (Quest, bool) {
 	return Quest{}, false
 }
 
+// hangoutBrings (2.2.44): a hangout step whose people are brought to its place (meeting up, time together,
+// buying food there). Not picking them up (they're where they are) or taking them home.
+func hangoutBrings(q Quest, o *QuestObjective) bool {
+	if q.Hangout == nil {
+		return false
+	}
+	switch o.Type {
+	case "MeetGroup", "SpendTimeTogether", "PurchaseRefreshments":
+		return true
+	}
+	return false
+}
+
 // hangoutCovers: an activity with them is part of a hangout (its rewards and memory come from the hangout, once).
 func hangoutCovers(id string) bool {
 	_, ok := activeHangoutOf(relKey(id))
@@ -1185,7 +1198,63 @@ func hangoutNote(n NPC) []string {
 		note += " Still planned: " + strings.Join(left, "; ") + "."
 	}
 	note += " These are the places of the plan: talk about them, not somewhere else."
+	if w := hangoutWhereEveryone(q, n); w != "" {
+		note += " " + w
+	}
 	return []string{note}
+}
+
+// hangoutWhereEveryone (2.2.44): where each person on the outing really is now, for the step's place. Without it
+// Natasha texted "Tasha's inside, grab a seat" while Tasha wasn't in the game at all.
+func hangoutWhereEveryone(q Quest, self NPC) string {
+	h := q.Hangout
+	s := currentWorld()
+	if h == nil || s == nil {
+		return ""
+	}
+	var place *QuestLocation
+	if o := q.cur(); o != nil {
+		if l, err := questLoc(&q, o); err == nil {
+			place = l
+		}
+	}
+	state := func(key string) string {
+		n := npcSnapshot(entOf(key))
+		if n.ID == "" {
+			return "isn't there yet"
+		}
+		p, ok := s.ped(n.ID)
+		if !ok || p.Dead {
+			return "isn't there yet"
+		}
+		if p.Veh && s.distToPlayer(p) < 15 {
+			return "is in the car with " + playerName()
+		}
+		if place != nil && math.Hypot(p.X-place.X, p.Y-place.Y) < 75 {
+			return "is at " + place.Label + " now"
+		}
+		if s.distToPlayer(p) < 15 {
+			return "is with " + playerName()
+		}
+		if place != nil {
+			return "is on the way, not at " + place.Label + " yet"
+		}
+		return "is on the way"
+	}
+	var parts []string
+	for _, k := range append([]string{h.Organizer}, h.Participants...) {
+		who, st := socialKeyName(k), state(k)
+		if k == self.Key {
+			who = "You"
+			st = strings.Replace(strings.Replace(st, "isn't", "aren't", 1), "is ", "are ", 1)
+		}
+		parts = append(parts, who+" "+st)
+	}
+	pl := "the place"
+	if place != nil {
+		pl = place.Label
+	}
+	return "WHERE EVERYONE REALLY IS (" + pl + "): " + strings.Join(parts, "; ") + ". Say nothing else about where anyone is or what they're doing there: you don't know more than this."
 }
 
 // ---------------------------------------------------------------- invitations from friends (by phone)

@@ -1,5 +1,24 @@
 # ViceNet changelog
 
+## 2.2.44
+
+**Business visits: the quest follows what's really said.** At the gas station, Silvia said what Jin Cruz's crew wanted and you paid. The visit ended properly, but its quest stayed at "Hear them out" while they left. Three causes, all fixed:
+- The steps were tied to the ID the leader had when they turned up, and that ID changed when they became persistent. "They come to you" and "Hear them out" now follow what any of the group says.
+  - The first step is done when any of them has told you what they want.
+  - "Hear them out" is done when you've answered any of them: a question, haggling, a yes or a no. The step says so: "talk to any of them".
+- When a visit was decided before its quest got to the decision step, that step cleared the decision when it came up. Now the quest finishes the steps before it and takes the branch the visit took.
+- The watchdog's "not interactive after 60 s" used the same old ID. It now follows what's said too.
+
+**Hear them out first.** A yes or a no doesn't count until one of them has said what they want, even in your own words. Until then, the visitors are told to say it plainly first. Once they have, a decision said to any of the group counts, not only to the leader. When they arrive with you there, one notice says what to do: "Hear them out (talk to any of them), then agree, refuse or send them off."
+
+**Visitors know who they came for.** Silvia, from Jin Cruz's crew, had "Jin Cruz" turned into "that guy" in every line because she'd never met him. Names in what a visitor came to do, or in the text of a quest someone gives or takes part in, now count as names they know.
+
+**Hangout friends turn up.** The people at a hangout's meeting place ("Meet Natasha and Tasha at the Hookah Lounge", "0 of 2 here") were never brought. The step that brings people to a quest's place only handled the older step types, so hangout steps were skipped before anyone was looked up. Meeting up, time together and buying food now bring the people they list, or everyone on the outing, once you're within 250 m (820 ft). Picking someone up and taking them home don't: they ride with you.
+
+**No meet-ups during a hangout.** Natasha set up a separate "meet at the Hookah Lounge" in the middle of the hangout that already said where to meet. While someone is on a hangout with you, MeetPlayer, VisitPlayer, PickUpPlayer, PlanMeetup and GroupMeet aren't offered by text, and are skipped if picked anyway, by text or in person.
+
+**No made-up whereabouts.** Natasha texted "Tasha's inside, grab a seat" while Tasha wasn't in the game. Everyone on a hangout now gets where each person really is: at the place, in the car with you, with you, or on the way and not there yet. They're told they know nothing more than that.
+
 ## 2.2.43
 
 **Hangouts match what was said.** Whitney proposed "that new taco spot in Little Haiti", and the hangout went to Burger Shot downtown. The places IntelEngine was given were the usual job list near her, with nothing in Little Haiti. Now the plan gets its own list:

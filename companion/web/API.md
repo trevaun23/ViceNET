@@ -557,6 +557,14 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.44 added
+
+- The business visit quest's second step is now `BusinessVisitStage` with `stage: "hear"` (it was `SpeakToNPC`). `BusinessVisitStage` takes `arrive`, `hear`, `yes`, `no`, `end` and `depart`.
+- A business visit's quest catches up to an outcome already reached: the earlier steps are done and `decide.params.chosen` is the visit's (`accept` / `refuse` / `end`).
+- `BizAgreed` / `BizRefused` are refused until one of the visitors has said what they want, even when they're forced by the player's own words.
+- The hangout steps `MeetGroup`, `SpendTimeTogether` and `PurchaseRefreshments` bring their `participantIds` (or everyone on the hangout) to the step's place.
+- During a hangout, the phone actions `MeetPlayer`, `VisitPlayer`, `PickUpPlayer`, `PlanMeetup` and `GroupMeet` aren't offered.
+
 ## What 2.2.43 added
 
 - `PurchaseRefreshments` is done by any of the following within 150 m of its place during the outing: a purchase (`player_bought`, now also paid from the bank on foot), an `item_given` / `item_handed` from the player to someone on the hangout, or an `activity_recognized` / `player_activity` saying they're out for food or drinks or ate or drank. Its `radius` is at least 150.

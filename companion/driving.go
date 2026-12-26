@@ -47,9 +47,8 @@ func detectDriving(prev, cur *Snapshot) {
 		}
 		seen[p.ID] = true
 		was := crWas[p.ID]
-		hit := carTouched(cur, p) // the player's car: not a curb
-		crWas[p.ID] = hit
-		if !hit || was {
+		crWas[p.ID] = p.Vc
+		if !p.Vc || was {
 			continue // only a new hit counts, not the same one held over several snapshots
 		}
 		l := crHits[p.ID]

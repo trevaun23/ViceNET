@@ -680,8 +680,11 @@ func questTick() {
 			if h == nil || h.Tick == nil {
 				continue
 			}
-			inferStepLocation(q, q.Current) // (2.2.7) a step started before 2.2.7 gets its place too (no-op once set)
-			r := h.Tick(q, o, s, gm)
+			inferStepLocation(q, q.Current)    // (2.2.7) a step started before 2.2.7 gets its place too (no-op once set)
+			r, caught := bizQuestCatchUp(q, o) // (2.2.44) a visit already decided: its quest catches up
+			if !caught {
+				r = h.Tick(q, o, s, gm)
+			}
 			if r.Progress != o.Progress && !r.Done && !r.Failed {
 				o.Progress = r.Progress
 			}

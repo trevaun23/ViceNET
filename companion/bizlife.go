@@ -371,7 +371,7 @@ func bizConversationCheck(ev *bizEvent) {
 	if ev.Life == nil || ev.Life.has("In Conversation") {
 		return
 	}
-	if ci, ok := lastIntentByKey(intentKeyOf(ev.Leader)); ok && !ci.DeliveredAt.IsZero() {
+	if !bizSaidAt(ev).IsZero() { // (2.2.44) any of them said it (the leader's opening, or their first line)
 		ev.Life.stage("In Conversation")
 		ev.Life.mark("Opening dialogue delivered")
 		ev.Life.stage("Awaiting Player Decision")

@@ -285,11 +285,7 @@ func detectEvents(prev, cur *Snapshot) {
 	observePlayer(prev, cur) // (2.2.29)
 	actsTick(prev, cur)
 	wpObserve(cur)
-	detectCarStops(cur)                        // (2.0.90) gas, repairs, resprays
-	noteLateVehMarks(prev, cur)                // vehmarks.go
-	for _, l := range unnamedHits(prev, cur) { // carhits.go
-		docWrite("mood", l)
-	}
+	detectCarStops(cur)   // (2.0.90) gas, repairs, resprays
 	trackCombat(cur, old) // (2.0.66) fight states: the trigger, the changes, the end
 	noteStealth(cur)
 	detectWorldEvents(prev, cur)
@@ -646,12 +642,6 @@ var lastNarration time.Time
 
 func onBigEvent(e Event) {
 	c := C()
-	facts, tell := "", c.Narration
-	if tell { // a car's touch isn't told, and doesn't use up the narrator's turn
-		if facts, tell = impactNote(e); !tell && !c.WitnessReactions {
-			return
-		}
-	}
 	narrMu.Lock()
 	if time.Since(lastNarration) < 25*time.Second {
 		narrMu.Unlock()
@@ -659,8 +649,8 @@ func onBigEvent(e Event) {
 	}
 	lastNarration = time.Now()
 	narrMu.Unlock()
-	if tell {
-		narrate(e, facts)
+	if c.Narration {
+		narrate(e)
 	}
 	if c.WitnessReactions {
 		requestSpeak(P3Reaction, "", e.Text, 0, func(t *SpeechTurn) { witnessReact(e) })

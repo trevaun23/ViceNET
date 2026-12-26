@@ -1040,7 +1040,10 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 	// a line that carries the purpose is actually played to you
 	registerIntent(convIntent{Live: ev.Leader, Target: "player", Opening: ptrig, Source: "business", Reason: pick.Purpose,
 		Topic: pick.Purpose, Required: true, WantReply: pick.Deal != "", Fallback: pick.Opener, QuestID: ev.QuestID})
-	createBizQuest(ev, pick) // (2.2.36) the stages and the decision run as a quest (quest_bizvisit.go)
+	createBizQuest(ev, pick)                                           // (2.2.36) the stages and the decision run as a quest (quest_bizvisit.go)
+	if target == "player" && stage != "shootout" && ev.QuestID != "" { // (2.2.44) what you're meant to do, said once
+		noticeInfo("", "At "+place, fmt.Sprintf("%s came to see you. Hear them out (talk to any of them), then agree, refuse or send them off.", capFirst(pick.Group)))
+	}
 	go prepArrival(ev.Leader, ptrig, stage == "shootout")
 	go bizStaffWatch(ev) // (2.1.93) your people never keep shooting someone who's down or not fighting
 	emitEvent("business_event", map[string]any{"kind": pick.Kind, "place": place, "group": pick.Group, "purpose": pick.Purpose, "stage": stage}, ev.Leader, target,
@@ -1857,6 +1860,9 @@ func bizVisitorNote(id string) []string {
 		if ev.leaderNow() == id && ev.leaderNow() != ev.Leader {
 			note += " With " + npcName(ev.Leader) + " down, you're the one speaking for your group now."
 		}
+	}
+	if ev.Result != nil && ev.Result.Load() == 0 && bizSaidAt(ev).IsZero() { // (2.2.44) hear us out first
+		note += fmt.Sprintf(" Nobody in your group has told %s what you want yet: say it plainly now (what you want, the terms). Nothing he says counts as a yes or a no until he's heard it.", playerName())
 	}
 	if ev.Result != nil && ev.Result.Load() != 0 {
 		note += " It's been settled: you're done here and leaving now. You don't hang around, start new business, or go anywhere with him."

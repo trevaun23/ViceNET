@@ -74,7 +74,9 @@ func createBizQuest(ev *bizEvent, pick bizPick) {
 	yesWords, noWords := firstNonEmpty(pick.IfYes, "they get what they came for and go"), firstNonEmpty(pick.IfNo, "they leave")
 	q.Objectives = []*QuestObjective{
 		{ID: "arrive", Type: "BusinessVisitStage", Description: "They come to you and say what they want", Params: map[string]any{"stage": "arrive"}},
-		{ID: "talk", Type: "SpeakToNPC", Description: "Hear them out: " + pick.Purpose, Params: map[string]any{"actorId": actor, "topic": pick.Purpose, "requireAcknowledgement": false, "exchanges": 1}},
+		// (2.2.44) heard from what was really said, by any of them (2.2.41's SpeakToNPC waited on the ID the leader had
+		// when they turned up: once they became persistent it never finished, and the quest stuck there)
+		{ID: "talk", Type: "BusinessVisitStage", Description: "Hear them out: " + pick.Purpose + " (talk to any of them)", Params: map[string]any{"stage": "hear"}},
 		{ID: "decide", Type: "MakeDecision", Description: "Accept, refuse or send them off", Params: map[string]any{"actorId": actor, "options": []any{"accept", "refuse", "end"}},
 			OnDecision: map[string]string{"accept": "outcome_yes", "refuse": "outcome_no", "end": "outcome_end"}},
 		{ID: "outcome_yes", Type: "BusinessVisitStage", Description: "You agreed: " + yesWords, Params: map[string]any{"stage": "yes"}, OnSuccess: "depart", OutcomeID: "accepted"},
@@ -123,7 +125,7 @@ func bizOfQuest(qid string) *bizEvent {
 // visitor, within 2 minutes, or the visit's quest decision). A no also stands when they've stalled for 3 minutes
 // after hearing the demand. The NPC can't declare that the player accepted.
 func bizDecisionOK(ev *bizEvent, yes bool, forced bool) (bool, string) {
-	if forced {
+	if forced && !bizSaidAt(ev).IsZero() { // (2.2.44) even your own words wait until you've heard what they want
 		return true, ""
 	}
 	if q, ok := bizQuestOf(ev); ok {
@@ -135,7 +137,10 @@ func bizDecisionOK(ev *bizEvent, yes bool, forced bool) (bool, string) {
 			}
 		}
 	}
-	said, at := lastPlayerLineTo(ev.Leader)
+	if bizSaidAt(ev).IsZero() { // (2.2.44) not before they've said what they came for
+		return false, "they haven't told " + playerName() + " what they want yet: say it first"
+	}
+	said, at := bizLastPlayerLine(ev) // (2.2.44) said to any of them
 	if time.Since(at) < 2*time.Minute && said != "" {
 		if yes && bizAgreeRe.MatchString(said) && !gunNegRe.MatchString(said) {
 			return true, ""
@@ -207,10 +212,10 @@ func init() {
 		Params: []objParam{{"stage", "string", "arrive, yes, no or depart", true}},
 		Validate: func(q *Quest, o *QuestObjective) error {
 			switch pStr(o, "stage") {
-			case "arrive", "yes", "no", "end", "depart":
+			case "arrive", "hear", "yes", "no", "end", "depart":
 				return nil
 			}
-			return errors.New("stage: arrive, yes, no, end or depart")
+			return errors.New("stage: arrive, hear, yes, no, end or depart")
 		},
 		Tick: func(q *Quest, o *QuestObjective, s *Snapshot, gm int64) objResult {
 			ev := bizOfQuest(q.ID)
@@ -230,6 +235,9 @@ func init() {
 				if ci, ok := lastIntentByKey(intentKeyOf(ev.Leader)); ok && !ci.DeliveredAt.IsZero() {
 					return objResult{Done: true}
 				}
+				if !bizSaidAt(ev).IsZero() { // (2.2.44) any of them said it to you
+					return objResult{Done: true}
+				}
 				if res != 0 || ev.Hostile {
 					return objResult{Done: true} // it went straight to an ending (a fight first)
 				}
@@ -237,6 +245,18 @@ func init() {
 					return objResult{Progress: "they're telling you why they came"}
 				}
 				return objResult{Progress: "they're at " + ev.Place}
+			case "hear": // (2.2.44) they've said what they want and you've answered any of them (or it's been decided)
+				if res != 0 || ev.Hostile {
+					return objResult{Done: true}
+				}
+				said := bizSaidAt(ev)
+				if !said.IsZero() && bizPlayerAnsweredAfter(ev, said) {
+					return objResult{Done: true}
+				}
+				if said.IsZero() {
+					return objResult{Progress: "let them say what they came for"}
+				}
+				return objResult{Progress: "answer them: talk to any of them (ask, haggle, agree or refuse)"}
 			case "yes":
 				switch res {
 				case 0:
@@ -349,4 +369,133 @@ func encounterBranches(q *Quest) {
 			o.OnDecision[op] = endID
 		}
 	}
+}
+
+// ---- (2.2.44) what was really said at a visit, by any of them
+
+var (
+	bizTalkMu  sync.Mutex
+	bizSaid    = map[*bizEvent]time.Time{} // the first line one of them said to you
+	bizAnswers = map[*bizEvent][]time.Time{}
+)
+
+// bizNoteDialogue: a visitor's line to you, or yours to one of them.
+func bizNoteDialogue(e Event) {
+	var ref string
+	switch e.Type {
+	case "dialogue":
+		if e.Target != "player" {
+			return
+		}
+		ref = e.Originator
+	case "dialogue_player":
+		ref = e.Target
+	default:
+		return
+	}
+	// the entity without side effects (apiPerson makes an NPC record for anyone in the world: not for every line)
+	id := ref
+	if strings.HasPrefix(ref, "vn:") {
+		id = ""
+		for _, n := range personas() {
+			if n.VNID == ref[3:] {
+				id = n.ID
+			}
+		}
+	}
+	if id == "" {
+		return
+	}
+	ev := bizVisitorOf(id)
+	if ev == nil {
+		return
+	}
+	bizTalkMu.Lock()
+	defer bizTalkMu.Unlock()
+	if e.Type == "dialogue" {
+		if bizSaid[ev].IsZero() {
+			bizSaid[ev] = time.Now()
+		}
+		return
+	}
+	bizAnswers[ev] = append(bizAnswers[ev], time.Now())
+	if len(bizAnswers[ev]) > 20 {
+		bizAnswers[ev] = bizAnswers[ev][len(bizAnswers[ev])-20:]
+	}
+}
+
+func bizSaidAt(ev *bizEvent) time.Time {
+	bizTalkMu.Lock()
+	t := bizSaid[ev]
+	bizTalkMu.Unlock()
+	if t.IsZero() && ev != nil {
+		if ci, ok := lastIntentByKey(intentKeyOf(ev.Leader)); ok && !ci.DeliveredAt.IsZero() {
+			t = ci.DeliveredAt
+		}
+	}
+	return t
+}
+
+func bizPlayerAnsweredAfter(ev *bizEvent, t time.Time) bool {
+	bizTalkMu.Lock()
+	defer bizTalkMu.Unlock()
+	for _, a := range bizAnswers[ev] {
+		if a.After(t) {
+			return true
+		}
+	}
+	return false
+}
+
+// bizLastPlayerLine: your last line to any of them (the decision can be said to any of the group).
+func bizLastPlayerLine(ev *bizEvent) (string, time.Time) {
+	var said string
+	var at time.Time
+	for _, id := range append([]string{ev.Leader}, ev.IDs...) {
+		if t, a := lastPlayerLineTo(id); a.After(at) {
+			said, at = t, a
+		}
+	}
+	return said, at
+}
+
+// bizChosen: the decision the visit really reached ("accept", "refuse", "end"), for the quest's decision step.
+func bizChosen(ev *bizEvent) string {
+	if ev == nil || ev.Result == nil {
+		return ""
+	}
+	switch ev.Result.Load() {
+	case 1:
+		return "accept"
+	case 2:
+		return "refuse"
+	case 3:
+		return "end"
+	}
+	return ""
+}
+
+// bizQuestCatchUp (2.2.44): a visit decided before its quest reached the decision (you answered right away): the
+// steps before it are done, and the decision step takes the branch the visit took. Before, the decision step reset
+// the choice when it came up, and the quest stuck at "Hear them out" while they left.
+func bizQuestCatchUp(q *Quest, o *QuestObjective) (objResult, bool) {
+	if !encounterQuest(*q) || q.TemplateID != "business_protection_visit" {
+		return objResult{}, false
+	}
+	ev := bizOfQuest(q.ID)
+	ch := bizChosen(ev)
+	if ch == "" {
+		return objResult{}, false
+	}
+	switch o.ID {
+	case "arrive", "talk":
+		return objResult{Done: true}, true
+	case "decide":
+		if o.Params == nil {
+			o.Params = map[string]any{}
+		}
+		o.Params["chosen"] = ch
+		return objResult{Done: true}, true
+	}
+	return objResult{}, false
 }
