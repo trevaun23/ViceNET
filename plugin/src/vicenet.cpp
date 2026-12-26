@@ -28,7 +28,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.2.56"
+#define VN_VERSION "2.2.57"
 
 namespace {
 
@@ -1701,6 +1701,16 @@ bool staffHitPlayer(const Entity& me) {
     return hit;
 }
 Staff* findStaff(const Entity& p) { for (auto& f : g_staff) if (f.ped.valid() && f.ped == p) return &f; return nullptr; }
+// (2.2.57) someone near the player (not one of your staff or companions) is fighting the player right now
+bool foeOfPlayerNear(const Entity& me, const Vector3& mc) {
+    for (int i = 0; i < g_pedCount; ++i) {
+        const Entity& p = g_peds[i];
+        if (!ENTITY::DOES_ENTITY_EXIST(p) || p == me || PED::IS_PED_DEAD_OR_DYING(p, TRUE) || findStaff(p) || findComp(p)) continue;
+        if (dist3(ENTITY::GET_ENTITY_COORDS(p, FALSE), mc) > 70.f) continue;
+        if (PED::IS_PED_IN_COMBAT(p, me)) return true;
+    }
+    return false;
+}
 void staffSide(const Entity& p, const Entity& me, bool on, uint32_t orig) {
     if (!nativeOk(N_GROUP_HASH)) return;
     uint32_t prel = partnerRelNow(me);
@@ -1762,8 +1772,10 @@ void staffTick() {
         Vector3 pc = ENTITY::GET_ENTITY_COORDS(f.ped, FALSE);
         bool inVeh = PED::IS_PED_IN_ANY_VEHICLE(f.ped, FALSE, FALSE, FALSE) != FALSE;
         bool busy = PED::IS_PED_IN_COMBAT(f.ped, Entity{}) != FALSE;
-        // your fight, near them: they join it
-        if (fight && !busy && !inVeh && dist3(pc, mc) < 60.f && nativeOk(N_HATED_TARGETS)) {
+        // your fight, near them: they join it (2.2.57: a real one: someone near you is fighting you; the game's own
+        // "you're in combat" flag on you lingered after a fight was over, and every second they were sent into a fight
+        // with nobody: your staff stood around "in combat", worrying about a fight that had ended)
+        if (fight && !busy && !inVeh && dist3(pc, mc) < 60.f && nativeOk(N_HATED_TARGETS) && foeOfPlayerNear(me, mc)) {
             TASK::TASK_COMBAT_HATED_TARGETS(f.ped, mc, 60.f, 0, 0, 0, 0, 0.f);
             continue;
         }
@@ -3491,7 +3503,10 @@ bool dangerNear(const Entity& me, const Vector3& pc) {
         const Entity& p = g_peds[i];
         if (!ENTITY::DOES_ENTITY_EXIST(p) || PED::IS_PED_DEAD_OR_DYING(p, TRUE)) continue;
         if (dist3(ENTITY::GET_ENTITY_COORDS(p, FALSE), pc) > 50.f) continue;
-        if (PED::IS_PED_SHOOTING(p) || (PED::IS_PED_IN_COMBAT(p, Entity{}) && !findComp(p))) d = true;
+        // (2.2.57) a fight is someone shooting, or someone fighting YOU: the game leaves people (your own staff, the
+        // ones who ran) flagged "in combat" with nobody long after a fight, and that alone kept the calm off for good,
+        // so standing next to someone turned them on you again
+        if (PED::IS_PED_SHOOTING(p) || (PED::IS_PED_IN_COMBAT(p, me) && !findComp(p) && !findStaff(p))) d = true;
     }
     if (d) g_dangerUntil = now + 15000;  // and for a while after: people don't calm down at once
     return d;

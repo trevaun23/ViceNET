@@ -1,5 +1,40 @@
 # ViceNet changelog
 
+## 2.2.57
+
+**A fight that's over is over.** After the fight at Rico's, the game left combat flags on: on you, on your staff, on the people who ran. ViceNet took each of those as a fight still going on, and they kept each other going:
+- Your flag counted as real because someone near was flagged "in combat with you", and their flag counted as real because yours was on.
+- The plugin sent your staff into "your fight" every second while your flag was on, so they stood around in combat with nobody and kept worrying about people running and people on the ground.
+- Anyone flagged in combat nearby kept the "danger" switch on. That switch turns off the calm that stops people reacting to you just standing next to them, so it stayed off.
+- Bystanders kept being released into panic.
+
+Now:
+- Someone counts as fighting you only when they're shooting or swinging at you, pointing a gun at you, or in combat with you and coming at you. A combat flag alone never counts, and your own staff never count.
+- Your staff join a fight only when someone near you really is fighting you.
+- The danger switch is someone shooting, or someone fighting *you*, never a flag left on someone.
+
+So the calm comes back once a fight ends, people stop reacting to you as if one were going on, and your employees stop worrying about it.
+
+**Nobody turns on you for nothing, and anyone who does knows why.** Hector, a car wash attendant, turned on you a few seconds after you said "hey whats up". The only "reason" was you standing near him while the danger switch was stuck on.
+- When someone starts a fight with you, ViceNet now works out why and tells them, in their own fight note ("you got into a fight with Jason, because Jason pointed a gun at you"). The reasons it looks for:
+  - you hit them;
+  - you pointed a gun at them;
+  - you were shooting near them;
+  - they hold a grudge (and what it is);
+  - you're wanted and they're police;
+  - the game's own relationship says their group hates you (a gang on its ground), or they're in a gang;
+  - you went for someone with them;
+  - you have a weapon out right next to them.
+- If there's no reason at all, the game's "you're in my space" reaction is called off and they go back to what they were doing. Visitors, a hostile visit and anyone ViceNet sent at you keep their own reasons.
+
+**Business visits say what really happened.** The two health inspectors came for Brandi, who couldn't be reached. Their walk to her failed again and again for two minutes while you stood 25 m away. Then a fight broke out, they ran, and the record said "said their piece and headed off (Jason was there)".
+- If the person they came for can't be reached twice in a row and you're within 40 m, they come to you instead.
+- The outcome now says what happened:
+  - they got caught up in a fight and left;
+  - they never got to talk to anyone;
+  - they dealt with the staff without seeing you.
+- "(Jason was there)" is only added when they actually dealt with you. "Nearby, but they never dealt with him" is written when that's what happened.
+
 ## 2.2.56
 
 **The World Registry.** This is one persistent set of linked records, kept per save chain in `world_registry.json`:

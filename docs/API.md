@@ -557,6 +557,10 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.57 added
+
+- No new endpoints. `fight started` combat entries now carry the reason a fight with the player started ("..., because Jason pointed a gun at you"); a fight with no reason is called off and logged as such.
+
 ## What 2.2.56 added: the World Registry
 
 A mod names itself with the `X-ViceNet-Mod` header (or `"modId"` in the body). A call without one is the player's (the dashboard). PATCH changes are field-level overrides: only the fields given, and only fields the record has.
