@@ -51,7 +51,7 @@ var actionDefs = []*ActionDef{
 	// --- Companions
 	{Name: "FollowPlayer", Category: "Companion", DefaultOn: true, Description: "Start following the player around (you go with them).",
 		Effect: "the companion script (Settings: bodyguard or plain follow): follows, gets in the player's car with them; as a bodyguard also has their back in a fight", When: "not already following",
-		eligible: func(p Ped, n NPC, s *Snapshot) bool { return !n.Following && !n.Police && askedAlong(n.ID) }, // (2.2.34) only when asked
+		eligible: func(p Ped, n NPC, s *Snapshot) bool { return !n.Following && askedAlong(n.ID) }, // (2.2.34) only when asked
 		run: func(s *Snapshot, n NPC, _ map[string]string) string {
 			// (2.0.16) everyone who follows the player gets the bodyguard package: has your back in a fight,
 			// rides along, sticks with you
@@ -60,9 +60,9 @@ var actionDefs = []*ActionDef{
 			return n.Name + " is with you (companion)"
 		}},
 	{Name: "BecomeCompanion", Category: "Companion", DefaultOn: true, Description: "Start hanging out with the player (spending time together, coming along with them): when they ask you to come along, do a job, run errands or have their back. From then on you're in the same boat: you stick together, fight side by side against anyone who comes at either of you, ride along and do what needs doing together, until they dismiss you (or you quit). Say yes readily when they ask, unless it truly goes against who you are or they wronged you: a short ask is enough, they don't have to explain the job first.",
-		Effect: "the companion script (Settings: bodyguard - your relationship group, fights to the end - or plain follow): follows, rides along", When: "not already a bodyguard, not police",
+		Effect: "the companion script (Settings: bodyguard - your relationship group, fights to the end - or plain follow): follows, rides along", When: "not already a bodyguard",
 		eligible: func(p Ped, n NPC, s *Snapshot) bool {
-			return !n.Guard && !n.Police && (n.Following || askedAlong(n.ID))
+			return !n.Guard && (n.Following || askedAlong(n.ID))
 		}, // (2.2.34) only when asked
 		run: func(s *Snapshot, n NPC, _ map[string]string) string {
 			act("bodyguard", n, "", "")
