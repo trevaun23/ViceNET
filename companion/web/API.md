@@ -557,6 +557,10 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.54 added
+
+- No new endpoints. NPC prompts gain `[YOUR PART IN <GIVER>'S JOB]` notes (a step of theirs that's done) and, for companions, `[<PLAYER>'S JOB]` notes (each job under way: done steps and the current one). Both are always kept when a prompt is trimmed.
+
 ## What 2.2.53 added
 
 - `GET /api/fw/npc/{key}/details`: name, nickname, male, dob, age, occupation, and `age_from_dob` (-1 with no date).

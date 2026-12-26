@@ -86,7 +86,11 @@ func noteNPCNamesHeard(speaker, text string) {
 		if full == "" {
 			continue
 		}
-		if nameIn(text, full) || (first != "" && firstN[strings.ToLower(first)] == 1 && nameIn(text, first)) {
+		in := nameIn
+		if speaker == "player" {
+			in = nameInFold // (2.2.54) you type "im here with flor and debbie": lower case is still their names
+		}
+		if in(text, full) || (first != "" && firstN[strings.ToLower(first)] == 1 && in(text, first)) {
 			said = append(said, relKey(p.ID))
 		}
 	}
@@ -132,6 +136,25 @@ func nameParts(id string) (string, string) {
 
 func nameIn(text, name string) bool {
 	return regexp.MustCompile(`\b` + regexp.QuoteMeta(name) + `\b`).MatchString(text)
+}
+
+// nameInFold (2.2.54): nameIn, any letter case.
+func nameInFold(text, name string) bool {
+	return regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(name) + `\b`).MatchString(text)
+}
+
+// vocativeOut (2.2.54): a name they don't know, said to call someone ("My bad, Flor." / "Flor, chill"), goes
+// with its comma instead of becoming a label ("My bad, that woman."). False when it isn't said that way.
+func vocativeOut(text, name string) (string, bool) {
+	q := regexp.QuoteMeta(name)
+	out := text
+	out = regexp.MustCompile(`,\s*`+q+`\b(\s*[.!?…])`).ReplaceAllString(out, "$1")
+	out = regexp.MustCompile(`,\s*`+q+`\s*$`).ReplaceAllString(out, "")
+	out = regexp.MustCompile(`(?i)\b(hey|yo|oh|look|listen|okay|ok|well|come on|girl|man)\s+`+q+`\b\s*,?`).ReplaceAllString(out, "$1,")
+	if m := regexp.MustCompile(`^(\W*)` + q + `\s*,\s*(\S)`).FindStringSubmatchIndex(out); m != nil {
+		out = out[m[2]:m[3]] + strings.ToUpper(out[m[4]:m[5]]) + out[m[5]:]
+	}
+	return out, out != text
 }
 
 // npcNameMasker: a function that rewrites text for speaker: the names of the people around (and of the given
@@ -546,6 +569,15 @@ func naturalizeRefs(speaker, recipient, text string, quiet bool) string {
 			docWrite("guardrail", fmt.Sprintf("%s doesn't know the name of %s, who they're talking to: the name was left out", npcName(speaker), name))
 			continue
 		}
+		if t, ok := vocativeOut(text, name); ok {
+			text = t
+			if !nameIn(text, name) {
+				if !quiet {
+					docWrite("guardrail", fmt.Sprintf("%s doesn't know %s: the name they called out was left out", npcName(speaker), name))
+				}
+				continue
+			}
+		}
 		text = regexp.MustCompile(pat).ReplaceAllString(text, who)
 		if !quiet {
 			docWrite("guardrail", fmt.Sprintf("%s doesn't know %s: their name in the line became %q", npcName(speaker), name, who))
@@ -743,6 +775,10 @@ func strangerWords(n NPC) string {
 	}
 	first := strings.TrimSpace(strings.SplitN(strings.SplitN(w, ",", 2)[0], ";", 2)[0])
 	first = strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(first, "a "), "an "), "the ")
+	switch strings.ToLower(first) {
+	case "none", "nothing", "unknown", "n/a", "-": // (2.2.54) "the man in the none"
+		return plain
+	}
 	if first == "" || len([]rune(first)) > 40 || strings.ContainsAny(first, "()") {
 		return plain
 	}

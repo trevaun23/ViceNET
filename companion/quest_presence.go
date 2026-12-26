@@ -584,6 +584,8 @@ var (
 // runQuestGreet (2.2.14): the person a job sends you to speaks first when you walk up (within 14 m, on foot or
 // slow), once per step: who they are, that they're the one, what it's about, in their own voice. You walked up to
 // the envelope man and he had nothing to say until you asked "are you the guy?"; Rosario stood there silent too.
+var greetedPerson = map[string]time.Time{} // (greetMu) quest/person -> when they called out
+
 func runQuestGreet() {
 	for {
 		time.Sleep(time.Second)
@@ -626,6 +628,15 @@ func runQuestGreet() {
 			// close (it took 22 s and your "hey" came first); it's owed until said: if you speak first, their answer
 			// starts with it
 			greetMu.Lock()
+			// (2.2.54) one call-out per person per job: Jessica called out for "meet her", then again a few seconds
+			// later for "she hands over the drive"
+			pk := q.ID + "/person/" + n.VNID
+			if t, ok := greetedPerson[pk]; ok && time.Since(t) < 10*time.Minute && !greeted[k] {
+				greeted[k], greetPrep[k] = true, true
+			}
+			if d <= 14 {
+				greetedPerson[pk] = time.Now()
+			}
 			prepped, done := greetPrep[k], greeted[k]
 			greetPrep[k] = true
 			if d <= 14 {

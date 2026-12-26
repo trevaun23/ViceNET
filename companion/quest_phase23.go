@@ -341,6 +341,7 @@ func questPersonNote(n NPC) []string {
 	var out []string
 	out = append(out, questGiverNotes(n)...) // (2.2.10) the jobs they gave, in full
 	out = append(out, lapsedQuestNote(n)...) // (2.2.47) an offer of theirs that ran out: they know, and it can come back
+	out = append(out, doneStepNotes(n)...)   // (2.2.54) their part that's already done
 	for _, st := range liveSteps() {
 		q, o := st.q, st.o
 		if q.GiverID == n.VNID {
@@ -368,7 +369,7 @@ func questPersonNote(n NPC) []string {
 			case "DeliverItem":
 				what = fmt.Sprintf("%s is bringing you %s from %s. You're waiting%s for exactly that: when a man or woman walks up to you, you check if they're from %s (\"%s sent you?\") and take it.", playerName(), firstNonEmpty(pStr(&o, "item"), "something"), q.GiverName, where, firstWord(q.GiverName), firstWord(q.GiverName))
 			case "AcquireItem":
-				what = fmt.Sprintf("You're holding %s for %s, and %s is coming%s to collect it for them. When they walk up and say %s sent them, you hand it over (GiveItemToPlayer).", firstNonEmpty(pStr(&o, "item"), "something"), q.GiverName, playerName(), where, firstWord(q.GiverName))
+				what = fmt.Sprintf("You're holding %s for %s, and %s is coming%s to collect it for them. When they walk up and say %s sent them, you hand it over (GiveItemToPlayer). %s", firstNonEmpty(pStr(&o, "item"), "something"), q.GiverName, playerName(), where, firstWord(q.GiverName), stepPayRule(&o))
 			case "CollectMoney":
 				what = fmt.Sprintf("You owe %s money (%s), and %s is coming%s to collect it for them. You know what it's about the moment they say %s's name; whether you pay up easily is up to you.", q.GiverName, moneyWords(pNum(&o, "amount", 0)), playerName(), where, firstWord(q.GiverName))
 			case "TransferMoney":
@@ -932,8 +933,14 @@ func stepForPerson(q Quest, o *QuestObjective, vn string) string {
 		return fmt.Sprintf("%s's step in the job you gave them: %s", pn, objWords(q, o))
 	}
 	switch o.Type {
+	case "MeetNPC", "SpeakToNPC", "ReturnToNPC", "RecruitNPC":
+		return fmt.Sprintf("%s is coming to meet you: %s sent them, for %q. You're the one they're meeting", pn, q.GiverName, q.Title)
+	case "PersuadeNPC":
+		return fmt.Sprintf("%s is coming to talk you into something for %s: %s. It's your call", pn, q.GiverName, pStr(o, "goal"))
+	case "ObtainInformation":
+		return fmt.Sprintf("%s is coming to ask you something for %s: %s", pn, q.GiverName, pStr(o, "info"))
 	case "AcquireItem":
-		return fmt.Sprintf("you're the one handing %s over: %s is picking it up from you for %s. You give it to them; you're not getting anything", item, pn, q.GiverName)
+		return fmt.Sprintf("you're the one handing %s over: %s is picking it up from you for %s. You give it to them; you're not getting anything. %s", item, pn, q.GiverName, stepPayRule(o))
 	case "DeliverItem":
 		return fmt.Sprintf("%s is bringing you %s from %s. You take it", pn, item, q.GiverName)
 	case "CollectMoney":
@@ -942,4 +949,111 @@ func stepForPerson(q Quest, o *QuestObjective, vn string) string {
 		return fmt.Sprintf("%s is bringing you money (%s) from %s", pn, moneyWords(pNum(o, "amount", 0)), q.GiverName)
 	}
 	return fmt.Sprintf("%s's step (theirs, not yours): %s", pn, objWords(q, o))
+}
+
+// stepPayRule (2.2.54): a hand-over with no price in the job is free. Jessica, holding the drive for Kiara, asked
+// for "three hundred, up front": nothing in the job said so.
+func stepPayRule(o *QuestObjective) string {
+	if v := pNum(o, "amount", 0); v > 0 {
+		return fmt.Sprintf("They pay you %s for it: that's the deal, no more.", moneyWords(v))
+	}
+	return "It's already arranged: they owe you nothing for it, so never ask for money, a price or anything else in return."
+}
+
+// doneStepsFor: the steps already done in a job under way (or ended in the last 3 hours) that were with them.
+func doneStepsFor(vn string) []liveStep {
+	if vn == "" {
+		return nil
+	}
+	var out []liveStep
+	for _, q := range allQuests() {
+		if q.GiverID == vn {
+			continue // questGiverNotes has every step
+		}
+		live := q.Status == QInProgress || q.Status == QAccepted
+		if !live && (q.EndedAt.IsZero() || time.Since(q.EndedAt) > 3*time.Hour) {
+			continue
+		}
+		for _, o := range q.Objectives {
+			if o.Status != ObjCompleted {
+				continue
+			}
+			if pStr(o, "actorId") == vn || pStr(o, "otherId") == vn {
+				out = append(out, liveStep{q, *o})
+			}
+		}
+	}
+	return out
+}
+
+// doneStepNotes (2.2.54): what they already did in someone's job, so they don't start it over. Jessica handed the
+// drive over, and a second later had nothing in her prompt about the job (it was "a chance run-in"): she said
+// "you can get the drive after you answer my question" and asked for $300 for it.
+func doneStepNotes(n NPC) []string {
+	var out []string
+	pn := playerName()
+	for _, st := range doneStepsFor(n.VNID) {
+		q, o := st.q, st.o
+		item := firstNonEmpty(pStr(&o, "item"), "it")
+		giver := q.GiverName
+		if g, ok := apiPerson(q.GiverID); ok && !g.Deceased {
+			giver += " (alive)"
+		}
+		var did string
+		switch o.Type {
+		case "AcquireItem":
+			did = fmt.Sprintf("you already handed %s to %s. You don't have it any more, it's done and paid for: never ask for money or anything else for it, and never act as if you still have it", item, pn)
+		case "DeliverItem":
+			did = fmt.Sprintf("%s already brought you %s; you have it", pn, item)
+		case "CollectMoney":
+			did = fmt.Sprintf("you already paid %s what you owed", pn)
+		case "TransferMoney":
+			did = fmt.Sprintf("%s already gave you the money", pn)
+		case "MeetNPC", "SpeakToNPC":
+			did = fmt.Sprintf("%s already came and met you for it", pn)
+		default:
+			did = "your part is done: " + objWords(q, &o)
+		}
+		next := ""
+		if q.Status == QInProgress {
+			if nx := q.cur(); nx != nil {
+				next = fmt.Sprintf(" What %s does next (not you): %s.", pn, objWords(q, nx))
+			}
+		}
+		out = append(out, fmt.Sprintf("[YOUR PART IN %s'S JOB] %s sent %s to you for %q: %s.%s", strings.ToUpper(firstWord(q.GiverName)), giver, pn, q.Title, did, next))
+	}
+	return out
+}
+
+// playerJobsNote (2.2.54): for the people with the player (companions, bodyguards): the jobs they're on, what's
+// done and what's next. Nobody with Jason knew he'd met Jessica and already had the drive.
+func playerJobsNote(n NPC) []string {
+	if !(n.Following || n.Guard) {
+		return nil
+	}
+	pn := playerName()
+	var out []string
+	for _, q := range allQuests() {
+		if q.Status != QInProgress || q.GiverID == n.VNID {
+			continue
+		}
+		var done []string
+		for _, o := range q.Objectives {
+			if o.Status == ObjCompleted {
+				done = append(done, objWords(q, o))
+			}
+		}
+		line := fmt.Sprintf("[%s'S JOB] %s is doing a job for %s: %q (%s).", strings.ToUpper(firstWord(pn)), pn, q.GiverName, q.Title, stripVNIDs(q.Summary))
+		if len(done) > 0 {
+			line += " Done already: " + strings.Join(done, "; ") + "."
+		}
+		if o := q.cur(); o != nil {
+			line += " Now: " + objWords(q, o) + "."
+		}
+		out = append(out, line+" You're with them: you know all this.")
+		if len(out) == 2 {
+			break
+		}
+	}
+	return out
 }

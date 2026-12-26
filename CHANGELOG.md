@@ -1,5 +1,21 @@
 # ViceNet changelog
 
+## 2.2.54
+
+**People who hear you say a name know it.** You told Kiara "im here with flor and debbie", and she still called them "that woman". ViceNet only took a name as heard when it was written with a capital letter, and you type in lower case. Your own lines now count in any case: everyone in earshot learns the names of the people around that you say.
+
+**No more "My bad, that woman."** When someone calls out a name they don't know ("My bad, Flor."), the name is now left out ("My bad.") instead of being turned into a label. A name mentioned in the middle of a line is still described ("the woman in the red top"), and "the man in the none" (when ViceNet had no outfit to describe) is now just "that guy".
+
+**Someone whose part in a job is done knows it.** Jessica Zhang handed you the encrypted flash drive for Kiara's job. Once her step was done, nothing about the job was left in her prompt; it said she'd just run into you. So she said you could have the drive "after you answer my question" and asked for $300 up front, for a drive you already had. Now anyone whose part is done (in a job under way, or one that ended in the last 3 hours) is told what they did ("you already handed the encrypted flash drive to Jason. You don't have it any more, it's done and paid for"), what you do next, and that the person who sent you is alive. Her "Bishop's dead" came from a different Bishop she knew who died. They never get the chance run-in note.
+
+**Handing something over is free unless the job says otherwise.** The person holding an item for you is told it's already arranged and you owe them nothing. A price is only asked when the step has one, and then only that amount.
+
+**The person you're sent to meet knows they're the one you're meeting.** 2.2.52 gave Jessica "Jason's step (theirs, not yours): Meet Jessica Zhang". She's now told "Jason is coming to meet you: Kiara Bishop sent them". The same goes for someone you're sent to talk round or ask something.
+
+**One call-out per person per job.** Jessica called out to you for "meet her", then again a few seconds later for "hand over the drive". Once someone has called out to you for a job, they don't again for its next step.
+
+**Your companions know the job you're on.** The people with you (companions, bodyguards) get each job you're on: who it's for, what's done and what's next. Before this they only reacted when a step finished and then forgot it.
+
 ## 2.2.53
 
 **Nobody complains about a punch you never threw.** Near a gang spot, men who'd just come into range lost some health with nobody near them (the game sets a ped's health as it spawns, or something out of sight hurt them). ViceNet read any drop in health as being hit, and its fallback was "a punch or a blow", so they cried out about their jaw, asked who hit them and squared up to you from out of sight. Now a hit needs something the game actually shows: you damaged them, a car, a shot just now, a stun or knock-down, or someone right beside them fighting. Health lost in someone's first 10 seconds in range never counts. This covers both the "hurt out of nowhere" cry and the "someone hit you" fight start.

@@ -32,6 +32,9 @@ func TestQuestRoles252(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	questMu.Lock()
+	questByID[qq.ID].Status = QPending
+	questMu.Unlock()
 	if !inJobWithPlayer(n.VNID) {
 		t.Fatalf("an offered job (%s) ties them to the player", qq.Status)
 	}

@@ -92,6 +92,9 @@ func inJobWithPlayer(vn string) bool {
 			}
 		}
 	}
+	if len(doneStepsFor(vn)) > 0 { // (2.2.54) their part is done, the job isn't over
+		return true
+	}
 	for _, st := range liveSteps() {
 		if stepActor(&st.q, &st.o) == vn || pStr(&st.o, "otherId") == vn || stepPerson(st.q, &st.o) == vn {
 			return true
