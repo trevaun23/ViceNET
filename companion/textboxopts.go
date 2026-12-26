@@ -47,7 +47,7 @@ func textBoxOptions(id string) []tbOpt {
 	companion := n.Following || n.Guard || p.Follower || p.Guard
 	if companion {
 		out = append(out, tbOpt{label: "Remove Companion", run: runAct("StopFollowing")})
-	} else if !n.Police {
+	} else {
 		out = append(out, tbOpt{label: "Set Companion", run: runAct("FollowPlayer")})
 	}
 	if !isPersisted(id) {

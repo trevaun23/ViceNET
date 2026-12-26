@@ -2181,7 +2181,7 @@ var (
 )
 
 func agreesToComeAlong(n NPC, p Ped, trigger, reply string) bool {
-	if n.Following || n.Guard || p.Follower || n.Police || p.Combat {
+	if n.Following || n.Guard || p.Follower || p.Combat {
 		return false
 	}
 	return comeAlongAsk.MatchString(trigger) && comeAlongYes.MatchString(reply) && !comeAlongNo.MatchString(reply)
