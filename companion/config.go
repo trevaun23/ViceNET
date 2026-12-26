@@ -310,6 +310,7 @@ type Config struct {
 	ConversationOffers          bool                `json:"conversation_offers"`            // (2.2.29) invitations and favors asked and answered in conversation
 	ActivitySuggestCooldownMin  int                 `json:"activity_suggest_cooldown_min"`  // (2.2.29) minutes between a companion's suggestions
 	StaffSandbox                bool                `json:"staff_sandbox"`                  // (2.2.29) occupation-based staff activity at work
+	WorkMaxHeightM              float64             `json:"work_max_height_m"`              // (2.2.55) how far above / below the work spot still counts as at work
 	CompanionStealth            bool                `json:"companion_stealth"`              // (2.2.31) party stealth: whispering, fewer lines, crouch-follow
 	CarFollowSupervisor         bool                `json:"car_follow_supervisor"`          // (2.2.31) FollowInCar driven by ViceNet.asi's supervisor (off: the old 6 s orders)
 	CarFollowTask               string              `json:"car_follow_task"`                // (2.2.31) coord (default) | follow | escort
@@ -737,6 +738,7 @@ func defaultConfig() *Config {
 		ConversationOffers:            true,
 		ActivitySuggestCooldownMin:    25,
 		StaffSandbox:                  true,
+		WorkMaxHeightM:                8,
 		CompanionStealth:              true,
 		CarFollowSupervisor:           true,
 		CtxOptimize:                   true, CtxBudgetDefault: 2000, CtxBudgetSimple: 800, CtxBudgetAmbient: 1200, CtxBudgetTask: 3000, CtxBudgetComplex: 4500,

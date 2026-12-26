@@ -1,5 +1,15 @@
 # ViceNet changelog
 
+## 2.2.55
+
+**Workplaces take height into account.** Before, only how far across the ground someone was from the work spot counted. A spot two floors up or down, or one on another floor directly above, counted as "at work", and the activity spots they were sent to could be on any floor. Now there's a height range: by default anywhere within 8 m above or below the work spot (about two floors). You can set it on the Employees page, under Locations & ledger. Spots outside that range aren't used, activity spots on different floors are kept apart, and anyone who settles outside it is walked back.
+
+**Choose where staff are stationed, for each place.** On Employees → Locations & ledger, each place has **Staff stationed**: Inside and outside (the default, as before), Exterior only, or Interior only. It applies to every employee and crew member working there. "Inside" is the game's own interior at the spot. With Exterior only or Interior only, anyone who stays on the wrong side for 3 seconds is walked back, out of whatever spot they were using, and only activity spots on the right side are used.
+- **Interior only:** ViceNet looks for a walkable spot inside the building near the work spot (on the game's navigation mesh for people, inside an interior). It does this when you're near the place and staff are there. That spot becomes the staff's base, and they look for things to do within 12 m of it instead of out in the street.
+- **No inside found:** they stay where they can be, rather than walking into walls looking for a door.
+
+**A warning for buildings with no interior.** Every place with staff is checked for an inside when you're near it. When none is found, the place gets a warning: the building may have no inside the game lets anyone walk into. With Interior only set, the staff stay outside until an inside is found. A place that hasn't been checked yet says so. Places marked as having no interior are checked again every half hour.
+
 ## 2.2.54
 
 **People who hear you say a name know it.** You told Kiara "im here with flor and debbie", and she still called them "that woman". ViceNet only took a name as heard when it was written with a capital letter, and you type in lower case. Your own lines now count in any case: everyone in earshot learns the names of the people around that you say.

@@ -103,6 +103,11 @@ type staffStore struct {
 	// (2.2.38) where each place written about is (its stable identity): the text still applies when the place is
 	// named differently (a workplace renamed, "La Casita" vs "La Casita, Little Havana")
 	PlaceInfoAt map[string][2]float64 `json:"place_info_at,omitempty"`
+	// (2.2.55) where the staff are stationed at each place (lower case): exterior | interior (both when not set),
+	// and the inside spot found for an inside-only place
+	Station map[string]string     `json:"station,omitempty"`
+	Inner   map[string]*innerSpot `json:"inner,omitempty"`
+	NoInner map[string]time.Time  `json:"no_inner,omitempty"` // looked for near the place, none found
 }
 
 var (
@@ -1321,7 +1326,9 @@ func staffWorld(s *Snapshot) {
 		if e.Armed {
 			armed = "1"
 		}
-		line := fmt.Sprintf("%s %s %s %.1f,%.1f,%.1f 15", n.ID, mode, armed, e.WorkX, e.WorkY, e.WorkZ)
+		ensureInner(e.WorkName, e.WorkX, e.WorkY, e.WorkZ, s) // (2.2.55)
+		stc, stz, stin := stationArgs(e.WorkName)
+		line := fmt.Sprintf("%s %s %s %.1f,%.1f,%.1f 15 %s %s %s", n.ID, mode, armed, e.WorkX, e.WorkY, e.WorkZ, stc, stz, stin)
 		staffMu.Lock()
 		resend := staffSent[e.Key] != line || time.Since(staffSentAt[e.Key]) > 30*time.Second
 		if resend {
@@ -1330,7 +1337,7 @@ func staffWorld(s *Snapshot) {
 		homeSent := staffHomeSent[e.Key]
 		staffMu.Unlock()
 		if resend {
-			sendCmd("STAFF", n.ID, mode, armed, fmt.Sprintf("%.1f,%.1f,%.1f", e.WorkX, e.WorkY, e.WorkZ), "15")
+			sendCmd("STAFF", n.ID, mode, armed, fmt.Sprintf("%.1f,%.1f,%.1f", e.WorkX, e.WorkY, e.WorkZ), "15", stc, stz, stin)
 		}
 		// (2.2.11) on the clock and here, they wear the work outfit: at the start of the game too (they stood around
 		// in their own clothes until they'd been a companion once). Once per body.
@@ -1735,10 +1742,11 @@ func staffAPI(mux *http.ServeMux) {
 		}
 		type place struct {
 			Ledger
-			Manager string `json:"manager"`
-			Staff   int    `json:"staff"`
-			Makes   int    `json:"makes"`
-			Info    string `json:"info"` // (2.2.11)
+			Manager string         `json:"manager"`
+			Staff   int            `json:"staff"`
+			Makes   int            `json:"makes"`
+			Info    string         `json:"info"`    // (2.2.11)
+			Station map[string]any `json:"station"` // (2.2.55)
 		}
 		var placesOut []place
 		seen := map[string]bool{}
@@ -1773,6 +1781,7 @@ func staffAPI(mux *http.ServeMux) {
 		}
 		for i := range placesOut {
 			placesOut[i].Info = placeInfo(placesOut[i].Place)
+			placesOut[i].Station = stationStatus(placesOut[i].Place)
 		}
 		writeJSON(w, map[string]any{"employees": rows, "roles": roles, "last_pay_day": lpd, "places": placesOut, "work_log": workLogRows()})
 	})
@@ -1971,11 +1980,20 @@ func staffAPI(mux *http.ServeMux) {
 	// (2.2.11) what the player wrote about one of their places ("" clears it)
 	mux.HandleFunc("POST /api/fw/workplaces", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Place string `json:"place"`
-			Info  string `json:"info"`
+			Place   string  `json:"place"`
+			Info    string  `json:"info"`
+			Station *string `json:"station"` // (2.2.55) both | exterior | interior: only that is changed
 		}
 		if readJSON(r, &in) != nil || strings.TrimSpace(in.Place) == "" {
 			fail(w, 400, "place is needed")
+			return
+		}
+		if in.Station != nil {
+			if err := setStation(in.Place, *in.Station); err != nil {
+				fail(w, 400, err.Error())
+				return
+			}
+			writeJSON(w, map[string]any{"ok": true, "station": stationStatus(in.Place)})
 			return
 		}
 		setPlaceInfo(in.Place, in.Info)

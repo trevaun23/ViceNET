@@ -28,7 +28,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.2.54"
+#define VN_VERSION "2.2.55"
 
 namespace {
 
@@ -1687,7 +1687,9 @@ int g_ffLastHp;
 // registered (STAFF): kept, in your partner's relationship group (yours if none), your shots don't hurt them, a hit
 // from them on you is undone, they join a fight you're in within 60 m, and at work they keep to their workplace
 // (the game's wander-in-area there, back to it when they stray), holding their gun out when told to.
-struct Staff { Entity ped; Vector3 work; float radius; int mode; bool armed; uint32_t origGroup; uint64_t next, wanderAt, idleFor; int lastHp, step; uint64_t spotSince = 0, spotFor = 0, busySince = 0; };
+struct Staff { Entity ped; Vector3 work; float radius; int mode; bool armed; uint32_t origGroup; uint64_t next, wanderAt, idleFor; int lastHp, step; uint64_t spotSince = 0, spotFor = 0, busySince = 0;
+    // (2.2.55) where they're stationed: 0 both, 1 outside only, 2 inside only (at `inner`); maxDz: the work spot's floors
+    int station = 0; float maxDz = 8.f; Vector3 inner{}; bool hasInner = false; int wrongFor = 0; };
 Staff g_staff[32];
 uint32_t kissRand(uint32_t n);
 bool staffHitPlayer(const Entity& me) {
@@ -1785,7 +1787,31 @@ void staffTick() {
             if (g) vh::invoke<void>(N_SET_CUR_WEAPON, f.ped, g, TRUE, 0, FALSE, FALSE, 4);
         }
         if (f.mode != 1 || inVeh) continue;  // 1 = at work; otherwise ViceNet.exe sends them where they go
-        float d = dist3(pc, f.work);
+        // (2.2.55) inside only: the inside spot is their work spot; outside only / inside only: the game's own
+        // interior where they are (0 outside). Three seconds on the wrong side, or off the work spot's floors
+        // (settled, not on their way), and they're walked back: out of a scenario spot too.
+        Vector3 home = (f.station == 2 && f.hasInner) ? f.inner : f.work;
+        {
+            bool wrong = false;
+            if (f.station != 0 && nativeOk(N_INTERIOR_OF)) {
+                int ci = INTERIOR::GET_INTERIOR_FROM_ENTITY(f.ped);
+                wrong = (f.station == 1 && ci != 0) || (f.station == 2 && ci == 0);
+                // outside only, but the work spot itself is indoors: walking them "back" would take them in again
+                if (wrong && f.station == 1 && nativeOk(0xA3B96F8F322C9361ull) && INTERIOR::GET_INTERIOR_AT_COORDS(f.work) != 0) wrong = false;
+            }
+            float hd = __builtin_sqrtf((pc.x - home.x) * (pc.x - home.x) + (pc.y - home.y) * (pc.y - home.y));
+            if (!wrong && home.z != 0.f && fabsf_(pc.z - home.z) > f.maxDz && hd < 60.f) wrong = true;
+            if (wrong && ENTITY::GET_ENTITY_SPEED(f.ped) < 0.3f) f.wrongFor++; else if (!wrong) f.wrongFor = 0;
+            if (f.wrongFor >= 3 && now - f.wanderAt > 15000) {  // not every second while they walk back
+                f.wrongFor = 0; f.spotSince = 0;
+                TASK::CLEAR_PED_TASKS(f.ped, FALSE, FALSE);
+                if (nativeOk(N_NAV_TO_COORD)) { vh::invoke<void>(N_NAV_TO_COORD, f.ped, home, 1.2f); PED::SET_PED_KEEP_TASK(f.ped, TRUE); }
+                else if (nativeOk(N_GO_ANY_MEANS)) TASK::TASK_GO_TO_COORD_ANY_MEANS(f.ped, home, 1.2f, Entity{}, FALSE, 786603u, -1.f);
+                f.wanderAt = now; f.idleFor = 15000;
+                continue;
+            }
+        }
+        float d = dist3(pc, home);
         // (2.2.4) at one of the activity spots around the workplace (up to 45 m off): left there
         float area = (f.radius < 40.f ? 40.f : f.radius) + 8.f;  // where they may go about at work
         bool atSpot = d < area && nativeOk(N_USING_SCENARIO) && PED::IS_PED_USING_ANY_SCENARIO(f.ped, FALSE);
@@ -1802,8 +1828,8 @@ void staffTick() {
         if (d > area) {
             if (now - f.wanderAt > 15000) {
                 f.wanderAt = now;
-                if (nativeOk(N_NAV_TO_COORD)) { vh::invoke<void>(N_NAV_TO_COORD, f.ped, f.work, 1.2f); PED::SET_PED_KEEP_TASK(f.ped, TRUE); }
-                else if (nativeOk(N_GO_ANY_MEANS)) TASK::TASK_GO_TO_COORD_ANY_MEANS(f.ped, f.work, 1.2f, Entity{}, FALSE, 786603u, -1.f);
+                if (nativeOk(N_NAV_TO_COORD)) { vh::invoke<void>(N_NAV_TO_COORD, f.ped, home, 1.2f); PED::SET_PED_KEEP_TASK(f.ped, TRUE); }
+                else if (nativeOk(N_GO_ANY_MEANS)) TASK::TASK_GO_TO_COORD_ANY_MEANS(f.ped, home, 1.2f, Entity{}, FALSE, 786603u, -1.f);
             }
         } else {
             // (2.1.62) settled at work: the game's own activity spots around the workplace first (a bench, a wall to
@@ -1817,18 +1843,19 @@ void staffTick() {
             // radius, where there often was none: they walked round and round the spot you set), tried from their
             // own position too, and the walk around comes once in six steps, in a small circle
             float far = f.radius < 40.f ? 40.f : f.radius;
+            if (f.station == 2) far = 12.f;  // (2.2.55) inside: around the inside spot, not out in the street
             // (2.2.6) each try is from a different random point around the workplace, so it's a different spot each
             // time (a seat, a wall, a smoke, a drink), not the same nearest one again
             static const float dirs[8][2] = {{1.f, 0.f}, {0.707f, 0.707f}, {0.f, 1.f}, {-0.707f, 0.707f}, {-1.f, 0.f}, {-0.707f, -0.707f}, {0.f, -1.f}, {0.707f, -0.707f}};
             uint32_t di = kissRand(8);
             float rr = 6.f + (float)kissRand(1000) / 1000.f * (far - 6.f);
-            Vector3 rp = f.work; rp.x += rr * dirs[di][0]; rp.y += rr * dirs[di][1];
+            Vector3 rp = home; rp.x += rr * dirs[di][0]; rp.y += rr * dirs[di][1];
             // (2.2.29) the phone is one step in twenty now (it was one in six, the fallback everyone saw); the
             // role's own activities come from ViceNet.exe (an occupation scenario in place, a free spot it has seen
             // used at this workplace), and this loop fills the time between with the game's own spots and walks
             switch (f.step++ % 20) {
             case 4: case 14:
-                TASK::TASK_WANDER_IN_AREA(f.ped, rp, 10.f, 4.f, 8.f, FALSE);
+                TASK::TASK_WANDER_IN_AREA(f.ped, rp, f.station == 2 ? 4.f : 10.f, 4.f, 8.f, FALSE);
                 PED::SET_PED_KEEP_TASK(f.ped, TRUE);
                 f.idleFor = 20000;
                 break;
@@ -1837,7 +1864,7 @@ void staffTick() {
                 f.idleFor = 22000;
                 break;
             case 1: case 11:
-                if (nativeOk(N_NEAREST_SCENARIO)) { TASK::TASK_USE_NEAREST_SCENARIO_TO_COORD(f.ped, f.work, far, -1, FALSE, TRUE, FALSE, FALSE); PED::SET_PED_KEEP_TASK(f.ped, TRUE); }
+                if (nativeOk(N_NEAREST_SCENARIO)) { TASK::TASK_USE_NEAREST_SCENARIO_TO_COORD(f.ped, home, far, -1, FALSE, TRUE, FALSE, FALSE); PED::SET_PED_KEEP_TASK(f.ped, TRUE); }
                 f.idleFor = 12000;
                 break;
             default:
@@ -11156,6 +11183,12 @@ void handleLine(char* line) {
         bool armed = parseI(nextField(s)) != 0;
         Vector3 w = parseXYZ(nextField(s));
         float r = float(parseI(nextField(s)));
+        // (2.2.55) optional: <station 0 both | 1 outside | 2 inside> <floors m> <inside x,y,z | ->
+        int station = int(parseI(nextField(s)));
+        float maxDz = float(parseI(nextField(s)));
+        char* inF = nextField(s);
+        bool hasIn = inF && *inF && *inF != '-';
+        Vector3 inner = hasIn ? parseXYZ(inF) : Vector3{};
         Entity me = PLAYER::PLAYER_PED_ID();
         if (e.valid() && ENTITY::DOES_ENTITY_EXIST(e) && ENTITY::IS_ENTITY_A_PED(e) && e != me) {
             Staff* f = findStaff(e);
@@ -11166,6 +11199,8 @@ void handleLine(char* line) {
                 if (f) {
                     bool wasWork = f->mode == 1;
                     f->mode = mode; f->armed = armed; f->work = w; f->radius = r < 3.f ? 3.f : (r > 60.f ? 60.f : r);
+                    f->station = (station == 2 && !hasIn) ? 0 : (station < 0 || station > 2 ? 0 : station);
+                    f->maxDz = maxDz >= 2.f ? maxDz : 8.f; f->inner = inner; f->hasInner = hasIn;
                     if (!wasWork && mode == 1) f->wanderAt = 0;
                     markOurs(e);
                     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(e, TRUE, TRUE);

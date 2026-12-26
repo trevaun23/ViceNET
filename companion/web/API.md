@@ -557,6 +557,13 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.55 added
+
+- `POST /api/fw/workplaces` `{"place":"...","station":"both|exterior|interior"}`: where that place's staff are stationed (only the station changes).
+- `GET /api/fw/employees`: each place has `station`: `{"station", "inside": {x,y,z,interior} | "no_interior": true|false}`.
+- Setting `work_max_height_m` (default 8, 2 to 60): how far above or below the work spot still counts as at work.
+- Plugin: `STAFF <ped> <mode> <armed> <x,y,z> <radius> <station 0|1|2> <floors m> <inside x,y,z | ->` (the last three are optional).
+
 ## What 2.2.54 added
 
 - No new endpoints. NPC prompts gain `[YOUR PART IN <GIVER>'S JOB]` notes (a step of theirs that's done) and, for companions, `[<PLAYER>'S JOB]` notes (each job under way: done steps and the current one). Both are always kept when a prompt is trimmed.
