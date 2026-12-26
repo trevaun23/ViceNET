@@ -1,5 +1,34 @@
 # ViceNet changelog
 
+## 2.2.46
+
+**Hangouts.**
+- Everyone on an outing becomes your companion as soon as you're within 15 m of them (on foot or nearly stopped), without being asked along. They're let go when the outing ends, unless they were already your companions.
+- Everyone on an outing knows each other's names, including a friend made for it, so nobody calls their own friend "that woman". This also covers a job giver and the people their job involves, which could fail before.
+- A friend waits next to the person who organised the outing (walking over when more than 5 m apart), and they turn to each other.
+- Someone who agreed to a hangout is warm about it: teasing is fine, but no attitude, suspicion or wanting to leave. A friend who came along is up for meeting you.
+- Only you can call an outing off ("let's call it a night", "I gotta go", "rain check"). An NPC trying to end it otherwise is logged and ignored. A plan that isn't agreed yet still ends on your "no".
+- Nobody who's already with you (your companion, or within 15 m) is a step to meet. "Meet Debbie at Market Xero" with Debbie beside you is done at once; a meeting step with others is about those others only. A new hangout planned while the organiser is with you has no step to meet or pick them up.
+- Hangouts can still make new friends of the organiser for an outing, as before.
+
+**No fight when there isn't one.** The game can leave your combat flag on long after a fight, or set it with nobody fighting. Driving afterwards, every place you passed became "Jason is in a fight at…", the narrator wrote about "his fight", and people said you'd "thrown hands". After 6 s of that flag with nobody near really fighting (and you not shooting), ViceNet treats you as not in a fight everywhere. It turns back on the moment someone fights.
+
+**Strangers' names.** When someone says the name of a person they don't know, it now becomes what that person is wearing ("the woman in the tan baseball cap"), falling back to "that woman" or "that guy".
+
+**"Boss".** Someone who doesn't work for you no longer calls you "boss" ("Thanks, boss." becomes "Thanks."). Your employees still can.
+
+**Outfit changes from talk.** "ChangeOutfitItem: no piece like that" came from how the model filled in the action:
+- It wrote the take-off field as `off?` and named pieces as "Clothing 6C09F8C8" (the name the game gives an unnamed piece). Both are read correctly now.
+- Asked in general words ("wear this sexy fit"), the person picks real pieces that fit, like "red mini dress, heels".
+
+Dashboard outfit functions are unchanged.
+
+**No made-up surroundings.** Overheard conversations no longer invent cars, drivers, plates or strangers that someone is "watching", and nobody gets suspicious of the cars or people around them without a reason.
+
+**Text box.**
+- Ctrl shortcuts work: the plugin now sends Shift, Ctrl and Alt as its own keyboard handler saw them. Before, it read them in a way the game's input makes unreliable.
+- The cursor and selection are drawn inside the text itself: "|" at the cursor and the selection in [brackets], like the phone. The game's font can't be measured from ViceNet, so a cursor drawn by estimated width sat off the letters. The cursor doesn't blink any more, so the text doesn't shift.
+
 ## 2.2.45
 
 **Business visits: no waiting.** When you're already at the place, the visitors are put right there, 5-12 m from you (behind the camera when there's room), with their car parked nearby, and the leader starts talking at once.

@@ -448,3 +448,23 @@ func playerReallyFighting(s *Snapshot) bool {
 	}
 	return false
 }
+
+// staleCombatFilter (2.2.46): the game can leave the player's combat flag on long after a fight (or set it with
+// nobody fighting at all). Driving around afterwards, every place you passed became "Jason is in a fight at …"
+// (122 times in one minute), the narrator wrote of "his fight", and Tanya wouldn't get in the car "after you just
+// threw hands". After 6 s of the flag with nobody near really fighting (nobody shooting, in a fist fight or in a
+// real fight, you not shooting) it's off for everything in ViceNet; the moment someone fights, it's on again.
+var staleCombatSince time.Time
+
+func staleCombatFilter(s *Snapshot) {
+	if s == nil || !s.Player.Combat || s.Player.Shooting || playerReallyFighting(s) {
+		staleCombatSince = time.Time{}
+		return
+	}
+	if staleCombatSince.IsZero() {
+		staleCombatSince = s.At
+	}
+	if s.At.Sub(staleCombatSince) >= 6*time.Second {
+		s.Player.Combat, s.Player.CombatGM = false, true
+	}
+}

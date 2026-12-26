@@ -1850,7 +1850,7 @@ func outfitActions() []*ActionDef {
 				}()
 				return ""
 			}},
-		{Name: "ChangeOutfitItem", Category: "Social", DefaultOn: true, Params: `{"wear": "the piece(s) to put on, described: black dress, heels (comma-separated; empty for none)", "off": "what to take off first: top, outerwear, bottom, shoes, hat, glasses, the outfit, or a piece's name (empty for none)", ` + who + `}`,
+		{Name: "ChangeOutfitItem", Category: "Social", DefaultOn: true, Params: `{"wear": "the piece(s) to put on, each a real piece described: black dress, heels (comma-separated; empty for none). Asked in general words (\"something sexy\", \"a beach fit\"), pick the pieces that fit it: \"red mini dress, heels\", never \"sexy fit\"", "off": "what to take off first: top, outerwear, bottom, shoes, hat, glasses, the outfit, or a piece's name (empty for none)", ` + who + `}`,
 			Description: "Change part of an outfit: take something off and/or put something else on (a piece of the same kind is swapped). Use it when you're asked to, and on your own when what you (or they) have on doesn't suit where you are or what you're doing: say so in your line.",
 			Effect:      "the game's own clothes: those pieces come off and the closest pieces in its catalogue go on", When: "not fighting (2.1.75)",
 			eligible: elig,
@@ -1860,6 +1860,16 @@ func outfitActions() []*ActionDef {
 					prm["_failed"] = "nobody like that around"
 					return ""
 				}
+				// (2.2.46) what the model really sends: Debbie's {"off?": "Clothing 73AF367D", "wear": "Clothing
+				// 6C09F8C8"} (the key copied with its "?", pieces by the name the game gives unnamed ones) was "no
+				// piece like that": the piece's ID is in the name, and "off?" is "off"
+				if strings.TrimSpace(prm["off"]) == "" {
+					prm["off"] = firstNonEmpty(prm["off?"], prm["take_off"], prm["remove"])
+				}
+				if strings.TrimSpace(prm["wear"]) == "" {
+					prm["wear"] = firstNonEmpty(prm["wear?"], prm["put_on"], prm["item"])
+				}
+				prm["wear"], prm["off"] = clothNamesToIDs(prm["wear"]), clothNamesToIDs(prm["off"])
 				if strings.TrimSpace(prm["wear"]) == "" && strings.TrimSpace(prm["off"]) == "" {
 					prm["_failed"] = "nothing to change"
 					return ""
@@ -2484,4 +2494,23 @@ func fixFaceFull(pid string) outfitResult {
 	}
 	r.Requested = "fix their face"
 	return r
+}
+
+// clothNamesToIDs (2.2.46): "Clothing 6C09F8C8" (the name an unnamed piece of the game's has) → "6C09F8C8", each
+// piece of a comma-separated list; anything else as it was.
+var clothHexNameRe = regexp.MustCompile(`(?i)^\s*(?:clothing|piece|item)\s+(?:0x)?([0-9a-f]{8}|[0-9a-f]{16})\s*$`)
+
+func clothNamesToIDs(list string) string {
+	if strings.TrimSpace(list) == "" {
+		return list
+	}
+	parts := strings.Split(list, ",")
+	for i, p := range parts {
+		if m := clothHexNameRe.FindStringSubmatch(p); m != nil {
+			parts[i] = strings.ToUpper(m[1])
+		} else {
+			parts[i] = strings.TrimSpace(p)
+		}
+	}
+	return strings.Join(parts, ", ")
 }

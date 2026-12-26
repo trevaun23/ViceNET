@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -393,7 +394,54 @@ func maskUnknownNames(speaker, text string) string {
 // is dropped ("Hey Tiana, ..." → "Hey, ...", "..., Tiana?" → "...?"), and anywhere else in the line it becomes
 // "you". Talking ABOUT someone they don't know: a description ("that guy", "that woman") as before.
 func naturalizeUnknownReferences(speaker, recipient, text string) string {
+	if recipient == "player" {
+		text = bossOut(speaker, text)
+	}
 	return naturalizeRefs(speaker, recipient, text, false)
+}
+
+// bossOut (2.2.46): "boss" said to the player by someone who doesn't work for them goes ("Thanks, boss." →
+// "Thanks."). The model gave it to cashiers, strangers and friends alike: 21 times in one evening.
+var (
+	bossTailRe = regexp.MustCompile(`(?i),\s*(boss(man)?|jefe|chief)\b\s*([.!?…]|$)`)
+	bossHeadRe = regexp.MustCompile(`(?i)^(\s*(?:\*[^*]*\*\s*)?)(?:(?:hey|yo|ok(?:ay)?|alright|aight)\s*,?\s*)?(boss(man)?|jefe|chief)\s*[,!.]\s*`)
+	bossMidRe  = regexp.MustCompile(`(?i),\s*(boss(man)?|jefe|chief)\s*,`)
+)
+
+func bossOut(speaker, text string) string {
+	if speaker == "" || speaker == "player" {
+		return text
+	}
+	if _, ok := employeeOf(speaker); ok {
+		return text
+	}
+	out := bossTailRe.ReplaceAllString(text, "$3")
+	out = bossMidRe.ReplaceAllString(out, ",")
+	out = bossHeadRe.ReplaceAllStringFunc(out, func(m string) string {
+		sub := bossHeadRe.FindStringSubmatch(m)
+		return sub[1]
+	})
+	if out != text {
+		if t := strings.TrimSpace(out); t != "" {
+			r := []rune(t)
+			i := 0
+			if r[0] == '*' { // after a leading *emote*
+				if j := strings.IndexRune(string(r[1:]), '*'); j >= 0 {
+					i = len([]rune(string(r[1:])[:j])) + 2
+					for i < len(r) && r[i] == ' ' {
+						i++
+					}
+				}
+			}
+			if i < len(r) && r[i] >= 'a' && r[i] <= 'z' {
+				r[i] -= 32
+			}
+			out = string(r)
+		}
+		docWrite("guardrail", npcName(speaker)+" doesn't work for "+playerName()+": \"boss\" left out")
+		return out
+	}
+	return text
 }
 
 // maskUnknownNamesQuiet (2.2.40): the same for a memory's record of an event (nothing written to the log: it ran
@@ -488,10 +536,7 @@ func naturalizeRefs(speaker, recipient, text string, quiet bool) string {
 		if knowsNameOf(speaker, id) || knowsNameOf(speaker, n.Key) {
 			continue
 		}
-		who := "that guy"
-		if !n.Male {
-			who = "that woman"
-		}
+		who := strangerWords(n)
 		pat := `\b` + regexp.QuoteMeta(name) + `\b`
 		if recipient != "" && (n.ID == recipient || n.Key == relKey(recipient)) {
 			text = addressedNameOut(text, name)
@@ -564,6 +609,9 @@ func coworkers(a, b string) bool {
 // questLinked (2.2.14): one gave a running (or offered) job and the other is a person in it.
 func questLinked(a, b string) bool {
 	va, vb := strings.TrimPrefix(relKey(a), "vn:"), strings.TrimPrefix(relKey(b), "vn:")
+	if peers, _ := questPeers.Load().(map[string]map[string]bool); peers[va][vb] { // (2.2.46) kept by questTick
+		return true
+	}
 	if !strings.HasPrefix(va, "vn-") || !strings.HasPrefix(vb, "vn-") {
 		return false
 	}
@@ -622,4 +670,81 @@ func questBriefNames(key string) string {
 		}
 	}
 	return strings.ReplaceAll(b.String(), "'s", "")
+}
+
+// questPeers (2.2.46): who a running job or outing links (giver and the people it sends you to; everyone on a
+// hangout, the friends it made included), refreshed by questTick. questLinked read the quests only when their
+// lock was free, and only by actorId/otherId: Debbie didn't know Tanya, the friend she'd brought along to the
+// hangout ("that woman"), and made a crack about her outfit.
+var questPeers atomic.Value
+
+func questPeersLocked() {
+	m := map[string]map[string]bool{}
+	link := func(a, b string) {
+		a, b = strings.TrimPrefix(relKey(a), "vn:"), strings.TrimPrefix(relKey(b), "vn:")
+		if a == "" || b == "" || a == b {
+			return
+		}
+		for _, p := range [][2]string{{a, b}, {b, a}} {
+			if m[p[0]] == nil {
+				m[p[0]] = map[string]bool{}
+			}
+			m[p[0]][p[1]] = true
+		}
+	}
+	for _, q := range questsSortedLocked() {
+		if q.Status != QInProgress && q.Status != QPending && q.Status != QAccepted {
+			continue
+		}
+		var group []string
+		if q.GiverID != "" {
+			group = append(group, q.GiverID)
+		}
+		for _, o := range q.Objectives {
+			if o == nil {
+				continue
+			}
+			for _, k := range []string{"actorId", "otherId"} {
+				if v := pStr(o, k); v != "" && !strings.HasPrefix(v, "new:") {
+					group = append(group, v)
+				}
+			}
+		}
+		group = append(group, q.NewPeople...)
+		if h := q.Hangout; h != nil { // everyone on an outing knows everyone else on it
+			group = append(group, h.Organizer)
+			group = append(group, h.Participants...)
+			for i := range group {
+				for j := i + 1; j < len(group); j++ {
+					link(group[i], group[j])
+				}
+			}
+			continue
+		}
+		if q.GiverID != "" { // a job: the giver and each of its people
+			for _, v := range group {
+				link(q.GiverID, v)
+			}
+		}
+	}
+	questPeers.Store(m)
+}
+
+// strangerWords (2.2.46): someone whose name the speaker doesn't know, as they'd say it: by the first thing
+// they're wearing ("the woman in the tan baseball cap"), else "that guy" / "that woman".
+func strangerWords(n NPC) string {
+	g, plain := "man", "that guy"
+	if !n.Male {
+		g, plain = "woman", "that woman"
+	}
+	w := strings.TrimSpace(wearingOf(firstNonEmpty(n.ID, n.Key)))
+	if w == "" {
+		return plain
+	}
+	first := strings.TrimSpace(strings.SplitN(strings.SplitN(w, ",", 2)[0], ";", 2)[0])
+	first = strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(first, "a "), "an "), "the ")
+	if first == "" || len([]rune(first)) > 40 || strings.ContainsAny(first, "()") {
+		return plain
+	}
+	return "the " + g + " in the " + first
 }
