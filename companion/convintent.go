@@ -297,6 +297,12 @@ func intentWatch(speaker, target, line string, u *utterance) {
 		return
 	}
 	carried := topicCarried(firstNonEmpty(ci.Topic, ci.Reason), line)
+	// (2.2.45) a business visitor's real first line to you is their opening, whatever their words: a paraphrase
+	// ("a celebrity car show that needs a home") didn't match the plan's wording, so the opening stayed owed and
+	// they introduced themselves over and over
+	if !carried && ci.Source == "business" && len(strings.Fields(spokenPart(line))) >= 5 {
+		carried = true
+	}
 	if !carried {
 		intentMu.Lock()
 		if c := intents[ci.Speaker]; c != nil && c.ID == ci.ID {

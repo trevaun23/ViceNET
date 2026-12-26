@@ -440,7 +440,7 @@ func chatWithS(role, provider string, m ModelParam, maxTokens, timeoutS int, msg
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
 	if strings.HasPrefix(p.ID, "openrouter") {
-		req.Header.Set("HTTP-Referer", "https://github.com/vicenet")
+		req.Header.Set("HTTP-Referer", "https://github.com/trevaun23/vicenet")
 		req.Header.Set("X-Title", "ViceNet (GTA VI)")
 	}
 	t0 := time.Now()

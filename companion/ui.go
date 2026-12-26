@@ -270,6 +270,14 @@ func keyPhone(p page, vk int, ch rune) {
 			uiDirty()
 			return
 		}
+		// (2.2.45) editing keys in the phone's text box too (a Backspace with nothing typed still goes back)
+		if ctrlHeld() || vk == vkHome || vk == vkEnd || vk == vkDelete || (shiftHeld() && (vk == vkLeft || vk == vkRight || vk == vkInsert)) || (vk == vkBack && len(phoneTyped) > 0) {
+			if editKey(&phoneTyped, &phoneEdit, vk, ch, 300) {
+				uiMu.Unlock()
+				uiDirty()
+				return
+			}
+		}
 		switch {
 		case vk == vkEscape || (vk == vkBack && len(phoneTyped) == 0):
 			stack = []page{pgPhone}
@@ -311,7 +319,7 @@ func keyPhone(p page, vk int, ch rune) {
 			return
 		case ch >= 0x20 && len(phoneTyped) < 300:
 			questSel = -1
-			phoneTyped = append(phoneTyped, ch)
+			phoneEdit.insert(&phoneTyped, []rune{ch}, 300) // (2.2.45) at the cursor, replacing the selection
 			if ch == ' ' {
 				phoneTyped = fillLocationTyped(phoneTyped) // (2.0.64) "/l " becomes your location
 			}
@@ -1021,6 +1029,15 @@ func keyTyping(vk int, ch rune) {
 		playerSays(target, text, "typed")
 		return
 	}
+	// (2.2.45) editing keys (Ctrl+A/C/X/V/Z, Shift+arrows, Home/End, Delete): wherever you are in the box
+	if ctrlHeld() || vk == vkHome || vk == vkEnd || vk == vkDelete || (shiftHeld() && (vk == vkLeft || vk == vkRight || vk == vkInsert)) {
+		if editKey(&typed, &mainEdit, vk, ch, 240) {
+			optsOn, pickOn = false, false
+			uiMu.Unlock()
+			uiDirty()
+			return
+		}
+	}
 	if optsOn {
 		// (2.0.32) the options row for the picked person
 		id := typeTarget
@@ -1047,7 +1064,7 @@ func keyTyping(vk int, ch rune) {
 			optsOn = false
 		case ch >= 0x20:
 			optsOn, pickOn = false, false
-			typed = append(typed, ch)
+			mainEdit.insert(&typed, []rune{ch}, 240)
 		}
 		uiMu.Unlock()
 		uiDirty()
@@ -1073,7 +1090,7 @@ func keyTyping(vk int, ch rune) {
 			optsOn, optsIdx = true, 0 // (2.0.32) the options for them
 		case ch >= 0x20 && vk != vkReturn:
 			pickOn = false
-			typed = append(typed, ch)
+			mainEdit.insert(&typed, []rune{ch}, 240)
 		case vk == vkReturn: // (2.0.64) nothing typed: Enter closes the text box (the pick kept)
 			pickOn = false
 			uiMu.Unlock()
@@ -1132,11 +1149,9 @@ func keyTyping(vk int, ch rune) {
 		uiMu.Unlock()
 		return
 	case vk == vkBack:
-		if len(typed) > 0 {
-			typed = typed[:len(typed)-1]
-		}
-	case ch >= 0x20 && len(typed) < 240:
-		typed = append(typed, ch)
+		editKey(&typed, &mainEdit, vk, ch, 240) // (2.2.45) the selection, or the letter before the cursor
+	case ch >= 0x20:
+		mainEdit.insert(&typed, []rune{ch}, 240) // (2.2.45) at the cursor, replacing the selection
 	}
 	uiMu.Unlock()
 	uiDirty()
@@ -1299,20 +1314,24 @@ func render() string {
 		}
 		f.rect(bx, by, bw, bh, bg)
 		f.rect(bx, by, 0.004, bh, bar)
-		vis := typed
-		if len(vis) > 70 {
-			vis = vis[len(vis)-70:]
-		}
-		caret := "|"
-		if !typing || now.UnixMilli()/500%2 == 0 {
-			caret = " "
-		}
 		label := "Say: "
 		f.text(bx+0.012, by+0.013, txtSz, colAccent, 0, label)
-		if len(vis) == 0 && !typing {
+		if len(typed) == 0 && !typing {
 			f.text(bx+0.012+textW(label, txtSz), by+0.013, txtSz, colDim, 0, "Backspace: back to typing")
 		} else {
-			f.text(bx+0.012+textW(label, txtSz), by+0.013, txtSz, colText, 0, "\x02"+string(vis)+caret) // \x02: drawn as typed (asterisks too)
+			// (2.2.45) the selection highlighted, the cursor where it is (not always at the end)
+			before, selTxt, after, _ := editView(typed, &mainEdit, 70)
+			tx := bx + 0.012 + textW(label, txtSz)
+			f.text(tx, by+0.013, txtSz, colText, 0, "\x02"+before) // \x02: drawn as typed (asterisks too)
+			tx += textW(before, txtSz)
+			if selTxt != "" {
+				f.rect(tx, by+0.008, textW(selTxt, txtSz), bh-0.016, 0x3D6FD6CC)
+				f.text(tx, by+0.013, txtSz, 0xFFFFFFFF, 0, "\x02"+selTxt)
+				tx += textW(selTxt, txtSz)
+			} else if typing && now.UnixMilli()/500%2 == 1 {
+				f.rect(tx, by+0.008, 0.0012, bh-0.016, colText) // the cursor
+			}
+			f.text(tx, by+0.013, txtSz, colText, 0, "\x02"+after)
 		}
 
 		// (2.0.0) the people strip under the text box

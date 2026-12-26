@@ -43,6 +43,16 @@ type formDef struct {
 	People func() []string
 	Places func(query string) []string
 	OnDone func(button int, f *formDef) // 0 Accept, 1 Deny, 2 Deny (silent)
+	// Buttons (2.2.45): other button labels (an edit form: "Confirm changes", "Cancel"); empty: the three above.
+	// The first is the one that does it; Esc is always "not done" (2).
+	Buttons []string
+}
+
+func (f *formDef) buttons() []string {
+	if f != nil && len(f.Buttons) > 0 {
+		return f.Buttons
+	}
+	return []string{"Accept", "Deny", "Deny (silent)"}
 }
 
 var (
@@ -168,9 +178,10 @@ func keyForm(vk int, ch rune) {
 	case formRow == n: // the buttons
 		switch vk {
 		case vkLeft:
-			formBtn = (formBtn + 2) % 3
+			nb := len(f.buttons())
+			formBtn = (formBtn + nb - 1) % nb
 		case vkRight:
-			formBtn = (formBtn + 1) % 3
+			formBtn = (formBtn + 1) % len(f.buttons())
 		case vkReturn:
 			done = formBtn
 		case vkBack:
@@ -484,12 +495,12 @@ func drawForm(fr *frame) {
 	}
 	// the buttons
 	yy += 0.012
-	labels := []string{"Accept", "Deny", "Deny (silent)"}
+	labels := f.buttons()
 	bx := x + 0.016
 	for i, l := range labels {
 		bw := 0.11
-		if i == 2 {
-			bw = 0.14
+		if w := textW(l, smallS) + 0.03; w > bw {
+			bw = w
 		}
 		bg, tc := uint32(0x232A36F0), uint32(colDim)
 		if row == len(fields) && i == btn {

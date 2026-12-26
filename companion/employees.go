@@ -385,6 +385,22 @@ func resolveWork(opt string) (string, float64, float64, float64, bool) {
 }
 
 // nearbyPeopleOpts: the people within 15 m who could be hired: "id|Name".
+// nearbyHireOpts (2.2.45): the hiring form's "Who": the people near you who don't already work for you.
+func nearbyHireOpts() []string {
+	var out []string
+	for _, o := range nearbyPeopleOpts() {
+		id := o
+		if i := strings.Index(o, "|"); i >= 0 {
+			id = o[:i]
+		}
+		if _, emp := employeeOf(id); emp {
+			continue
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
 func nearbyPeopleOpts() []string {
 	s := currentWorld()
 	if s == nil {
@@ -455,7 +471,7 @@ func hireForm(subject NPC, role, desc string, pay int) {
 			{Key: "outfit", Label: "Outfit", Kind: "choice", Value: "None", Options: outfits},
 			{Key: "work", Label: "Work location", Kind: "place", Value: placeHere},
 		},
-		People: nearbyPeopleOpts,
+		People: nearbyHireOpts, // (2.2.45) not the people who already work for you
 		Places: placeOptions,
 	}
 	f.OnPick = func(ff *formDef, i int) { // a past role: its description too
@@ -701,7 +717,8 @@ func roleForm(n NPC) {
 			{Key: "armed", Label: "Hold weapon", Kind: "toggle", Value: map[bool]string{true: "yes", false: "no"}[e.Armed]},
 			{Key: "work", Label: "Work location", Kind: "place", Value: fmt.Sprintf("%s (%d stationed)", e.WorkName, countAt(e.WorkName))},
 		},
-		Places: placeOptions,
+		Places:  placeOptions,
+		Buttons: []string{"Confirm changes", "Cancel"}, // (2.2.45) an edit, not an offer
 	}
 	f.OnPick = func(ff *formDef, i int) {
 		if ff.Fields[i].Key == "role" {

@@ -157,7 +157,7 @@ var builtinRules = map[string]string{
 	"ClearWantedLevel":       "is_police == true; get_wanted_level() > 0",
 	"RaiseWantedLevel":       "is_police == true; is_follower == false",
 	"CallPolice":             "is_police == false; is_follower == false; get_wanted_level() == 0",
-	"GiveItemToPlayer":       "get_inventory is_not_empty | mission_handover == true",
+	"GiveItemToPlayer":       "get_inventory is_not_empty | mission_handover == true | holds_player_bag == true",
 	"GiveItemToPerson":       "get_inventory is_not_empty; nearby_npc_count > 0",
 	"AcceptItemFromPlayer":   "",
 	"BizAgreed":              "business_visit_open == true",

@@ -557,6 +557,12 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.45 added
+
+- `infight_stopped` (plugin → ViceNet) can carry `"ex": true`: someone let go in the last 3 minutes was put in a fight with the player by the game and was stopped.
+- Config: `combat_leash_m` defaults to 6 (was 10); `combat_circle_245` records the one-time change of a saved 10 to 6.
+- Decorator `holds_player_bag`: they hold the player's bag (the game's hand-over). The `GiveItemToPlayer` rule accepts it.
+
 ## What 2.2.44 added
 
 - The business visit quest's second step is now `BusinessVisitStage` with `stage: "hear"` (it was `SpeakToNPC`). `BusinessVisitStage` takes `arrive`, `hear`, `yes`, `no`, `end` and `depart`.

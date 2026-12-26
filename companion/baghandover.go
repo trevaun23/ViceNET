@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -229,3 +230,21 @@ var bagWords = map[string]bool{"bag": true, "bags": true, "duffel": true, "duffl
 var bagFill = map[string]bool{"my": true, "the": true, "your": true, "this": true, "that": true, "a": true, "stash": true, "sports": true,
 	"gym": true, "black": true, "big": true, "with": true, "stuff": true, "everything": true, "in": true, "it": true, "cash": true,
 	"money": true, "jewelry": true, "loot": true, "carried": true, "back": true}
+
+// wantsBagBack (2.2.45): the player asks for the bag back ("give me the bag back", "let me get my bag", "my bag",
+// "the bag I gave you", "hand it over, the duffel"), not to have it held ("hold my bag", "keep the bag").
+var (
+	bagWordRe = regexp.MustCompile(`(?i)\b(bag|duffel|duffle|backpack|stash bag|duffelbag|dufflebag)\b`)
+	bagBackRe = regexp.MustCompile(`(?i)\b(back|give( it| that| me)?|hand( it| that| me)?|pass( it| me)?|toss( it| me)?|return|let me (get|have|grab)|i('ll| will)? (need|want|take)|gimme|the (bag|duffel|duffle) i gave you|my (bag|duffel|duffle)\b)`)
+	bagHoldRe = regexp.MustCompile(`(?i)\b(hold|keep|carry|take|look after|watch) (on to |onto )?(my|the|this|that) (bag|duffel|duffle|backpack)\b|\b(you )?(hold|keep|carry) (it|that|this)\b`)
+)
+
+func wantsBagBack(said string) bool {
+	if said == "" || !bagWordRe.MatchString(said) {
+		return false
+	}
+	if bagHoldRe.MatchString(said) && !regexp.MustCompile(`(?i)\bback\b|i gave you`).MatchString(said) {
+		return false // "take my bag", "hold the bag": them holding it, not giving it back
+	}
+	return bagBackRe.MatchString(said)
+}
