@@ -1049,7 +1049,7 @@ func hangoutEnded(q Quest, completed bool) {
 		return
 	}
 	h := q.Hangout
-	hangoutLetGo(h.Joined)
+	go hangoutLetGo(h.Joined) // (2.2.52) goodbyes take a few seconds: not held up here
 	people := append([]string{h.Organizer}, h.Participants...)
 	activities := map[string]bool{}
 	var places []string
@@ -1609,36 +1609,39 @@ func hangoutActions() []*ActionDef {
 				return ""
 			}},
 		{Name: "InviteFriendToHangout", Category: "Social", DefaultOn: true,
-			Params:      `{"person": "a friend of yours, by name", "activity": "what for"}`,
-			Description: "Invite someone you really know (a friend, a coworker, family, your partner) to join the outing you're planning or are on with {{ player.name }}.",
-			Effect:      "they're part of the plan (or the outing): they come along", When: "planning or on an outing (2.2.41)",
+			Params:      `{"person": "a friend of yours by name: someone you know, or a new friend's first name (they're made: a friend of yours the player has never met)", "activity": "what for"}`,
+			Description: "Invite a friend of yours (a friend, a coworker, family, your partner, or a friend {{ player.name }} has never met) to join the outing you're planning or are on with {{ player.name }}.",
+			Effect:      "they're part of the plan (or the outing): they come along; a friend nobody has met yet is made and comes over", When: "planning or on an outing (2.2.41)",
 			eligible: func(p Ped, n NPC, s *Snapshot) bool {
 				_, busy := activeHangoutOf(n.Key)
 				return busy || latestPlan(n.Key) != nil
 			},
 			run: func(s *Snapshot, n NPC, prm map[string]string) string {
 				f, err := knownFriend(n, prm["person"])
-				if err != nil || f == nil {
-					prm["_failed"] = "you don't know anyone called that"
-					return ""
-				}
-				if p := latestPlan(n.Key); p != nil {
-					hgMu.Lock()
-					p.Participants = append(p.Participants, firstNonEmpty(f.VNID, f.Key))
-					hgMu.Unlock()
-					return ""
-				}
-				if q, ok := activeHangoutOf(n.Key); ok {
-					questMu.Lock()
-					if qq := questByID[q.ID]; qq != nil && qq.Hangout != nil && indexOf(qq.Hangout.Participants, f.Key) < 0 {
-						qq.Hangout.Participants = append(qq.Hangout.Participants, f.Key)
-						if qq.Hangout.Names == nil {
-							qq.Hangout.Names = map[string]string{}
-						}
-						qq.Hangout.Names[f.Key] = f.Name
-						saveQuestsLocked()
+				// (2.2.49) a friend the NPC doesn't know by that name, or one you've met when you asked for someone
+				// new: a new friend is made (before: "you don't know anyone called that", and nobody came)
+				if err != nil || f == nil || (playerHasMet(*f) && wantsNewFriend(n)) {
+					name := strings.TrimSpace(prm["person"])
+					if f != nil {
+						name = "" // not another one by the name of someone you know
 					}
-					questMu.Unlock()
+					if p := latestPlan(n.Key); p != nil { // only a plan yet: the outing's maker makes them, for then
+						hgMu.Lock()
+						p.Prefs = strings.TrimSpace(p.Prefs + fmt.Sprintf("; bring along %s, a friend of %s's the player has never met (a new person, in new_people)", firstNonEmpty(name, "a friend"), n.Name))
+						hgMu.Unlock()
+						return ""
+					}
+					id, err2 := bringFriendAtMode(n, n.ID, firstNonEmpty(prm["activity"], "to come along on the outing"), name, nil, true)
+					if err2 != nil {
+						prm["_failed"] = "no friend could be made to come (" + err2.Error() + ")"
+						return ""
+					}
+					nf := npcSnapshot(id)
+					hangoutAddPerson(n, nf.Key, nf.Name, nf.VNID)
+					return n.Name + "'s friend " + nf.Name + " is coming along"
+				}
+				hangoutAddPerson(n, f.Key, f.Name, f.VNID)
+				if _, ok := activeHangoutOf(n.Key); ok {
 					// they come over (the friend system: walked over if near, else they come)
 					if msg := fetchNamedFriend(s, n, f.Name, ""); msg != "" {
 						return msg
@@ -1751,12 +1754,14 @@ func hangoutJoinTick(s *Snapshot) {
 }
 
 // hangoutLetGo: the companions an outing made go back to their own lives (not out of your car while you drive).
+// (2.2.52) each says goodbye first (a leaving remark about the time they had), then goes: they just walked off.
 func hangoutLetGo(keys []string) {
 	for _, k := range keys {
 		n := npcSnapshot(entOf(k))
 		if n.ID == "" || n.Deceased || !n.Following {
 			continue
 		}
+		hangoutGoodbye(n)
 		act("stop_following", n, "", "")
 		setFollowing(n.ID, false, false)
 		markDismissed(n.ID)
@@ -1792,4 +1797,51 @@ func hangoutWithNow(s *Snapshot, g NPC) string {
 		return ""
 	}
 	return fmt.Sprintf("- %s is WITH %s right now: no step to meet or pick up %s (start with going somewhere together, or with meeting the others).\n", g.Name, playerName(), g.Name)
+}
+
+// hangoutAddPerson (2.2.49): someone joins the plan, or the outing under way.
+func hangoutAddPerson(n NPC, key, name, vnid string) {
+	if key == "" {
+		return
+	}
+	if p := latestPlan(n.Key); p != nil {
+		hgMu.Lock()
+		if indexOf(p.Participants, firstNonEmpty(vnid, key)) < 0 {
+			p.Participants = append(p.Participants, firstNonEmpty(vnid, key))
+		}
+		hgMu.Unlock()
+		return
+	}
+	if q, ok := activeHangoutOf(n.Key); ok {
+		questMu.Lock()
+		if qq := questByID[q.ID]; qq != nil && qq.Hangout != nil && indexOf(qq.Hangout.Participants, key) < 0 {
+			qq.Hangout.Participants = append(qq.Hangout.Participants, key)
+			if qq.Hangout.Names == nil {
+				qq.Hangout.Names = map[string]string{}
+			}
+			qq.Hangout.Names[key] = name
+			saveQuestsLocked()
+		}
+		questMu.Unlock()
+	}
+}
+
+// hangoutGoodbye (2.2.52): a short goodbye to the player, said before they leave (waited for, up to 15 s).
+func hangoutGoodbye(n NPC) {
+	if !isConnected() {
+		return
+	}
+	trig := "(The outing with " + playerName() + " is over and you're heading off now. Say goodbye to them in your own voice: a short leaving remark about the time you had, maybe when you'll see them again.)"
+	said := make(chan struct{}, 1)
+	requestSpeak(P1Directed, "hangout-bye-"+n.ID, trig, 0, func(t *SpeechTurn) {
+		npcRespondT(n.ID, "player", trig, 1, t)
+		said <- struct{}{}
+	})
+	select {
+	case <-said:
+	case <-time.After(15 * time.Second):
+		return
+	}
+	for t0 := time.Now(); time.Since(t0) < 10*time.Second && pedSpeakingNow(n.ID); time.Sleep(300 * time.Millisecond) {
+	}
 }

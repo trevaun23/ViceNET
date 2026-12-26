@@ -217,6 +217,7 @@ func generateBioOpts(id, extra string, newHome bool) (*Bio, error) {
 		if x.DOB == "" {
 			x.DOB = b.DateOfBirth
 		}
+		syncAgeToDOB(x) // (2.2.53)
 	})
 	publish("bio", n.Name, "Character profile written: "+truncate(b.Summary, 160), nil)
 	saveNPCStore()

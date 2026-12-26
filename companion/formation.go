@@ -67,7 +67,8 @@ func sendFormation() {
 	if c.CompanionCombatNav {
 		nav = "1" // (2.1.38) combat positioning
 	}
-	sendCmd("SEATS", map[bool]string{true: "1", false: "0"}[c.OutsideSeats]) // (2.1.81)
+	sendCmd("APPRSTOP", fmt.Sprint(int(math.Round(c.ApproachPlayerStopM*10)))) // (2.2.51)
+	sendCmd("SEATS", map[bool]string{true: "1", false: "0"}[c.OutsideSeats])   // (2.1.81)
 	sendCmd("BACKGUN", map[bool]string{true: "1", false: "0"}[c.BackGuns])
 	for m, r := range c.PartnerRels { // (2.1.39) bodyguards go into the partner's group from the start
 		sendCmd("PREL", m, fmt.Sprint(r))

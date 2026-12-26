@@ -510,7 +510,7 @@ func (s *ctxSection) render() string {
 }
 
 // critical notes: kept whatever the budget (what they came to say, a quest, money, a fight, naming, posture...)
-var criticalNoteRe = regexp.MustCompile(`(?i)^\[(FIRST LINE|WHY YOU CAME|PEOPLE HERE)\]|quest|mission|job you|the job|owe|debt|paid|payment|agreed|deal|business|visit|came (here|over|to)|captive|hostage|gun|fight|danger|scared|police|wanted|whisper|sneak|quiet|hand in hand|holding (hands|hand)|don'?t know (their|his|her) name|you know (him|her|them) as|he/him|she/her|pronoun|dead|died|hurt|bleeding|wearing|outfit|tried to put on|on duty|your boss|customer|driving|you'?re in (the|a|his|her) car|introduce`)
+var criticalNoteRe = regexp.MustCompile(`(?i)^\[(FIRST LINE|WHY YOU CAME|PEOPLE HERE|YOUR JOB FOR [^]]*|YOUR PART IN [^]]*|[A-Z]+'S JOB)\]|quest|mission|job you|the job|owe|debt|paid|payment|agreed|deal|business|visit|came (here|over|to)|captive|hostage|gun|fight|danger|scared|police|wanted|whisper|sneak|quiet|hand in hand|holding (hands|hand)|don'?t know (their|his|her) name|you know (him|her|them) as|he/him|she/her|pronoun|dead|died|hurt|bleeding|wearing|outfit|tried to put on|on duty|your boss|customer|driving|you'?re in (the|a|his|her) car|introduce`)
 
 func noteRank(note string, words map[string]bool) (critical bool, score int) {
 	if criticalNoteRe.MatchString(note) {

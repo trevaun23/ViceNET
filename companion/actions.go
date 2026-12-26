@@ -1039,6 +1039,7 @@ var actionLineRe = regexp.MustCompile("(?mi)^\\s*[*_`]*ACTION[*_`]*:[*_`]*\\s*`?
 // ("ACTION: ChangeOutfitItem off?=Square Scoop Sports Bra, Black wear=Red Dress", "ACTION: ChangeOutfitItem WEAR:
 // black suit"): it matched nothing, so Debbie said she'd change and nothing happened.
 var actionKVLineRe = regexp.MustCompile("(?mi)^\\s*[*_`]*ACTION[*_`]*:[*_`]*\\s*`?([A-Za-z_]+)`?[*_`]*\\s+(\\S.*?)\\s*$")
+var actionCallLineRe = regexp.MustCompile("(?mi)^\\s*[*_`]*ACTION[*_`]*:[*_`]*\\s*`?([A-Za-z_]+)`?\\s*\\((.*)\\)[*_`]*\\s*$")
 var actionKVKeyRe = regexp.MustCompile(`(?i)(?:^|\s)([a-z_]+)\??\s*(?:=|:)\s*`)
 
 func parseActionKV(rest string) map[string]string {
@@ -1057,7 +1058,7 @@ func parseActionKV(rest string) map[string]string {
 		if i+1 < len(locs) {
 			end = locs[i+1][0]
 		}
-		v := strings.Trim(strings.TrimSpace(rest[l[1]:end]), `"'`)
+		v := strings.Trim(strings.TrimSpace(strings.TrimRight(strings.TrimSpace(rest[l[1]:end]), ",;")), `"'`)
 		if v != "" {
 			out[key] = v
 		}
@@ -1085,6 +1086,17 @@ func normParamKeys(p map[string]string) map[string]string {
 // splitAction separates the spoken text from an "ACTION: Name PARAMS: {...}" line.
 func splitAction(reply string) (speech, action string, params map[string]string) {
 	m := actionLineRe.FindStringSubmatchIndex(reply)
+	if m == nil { // (2.2.49) written as a call: ACTION: BringFriend(name="Tasha", who="a friend of yours")
+		if k := actionCallLineRe.FindStringSubmatchIndex(reply); k != nil {
+			if kv := parseActionKV(reply[k[4]:k[5]]); kv != nil || strings.TrimSpace(reply[k[4]:k[5]]) == "" {
+				speech = reply[:k[0]] + reply[k[1]:]
+				if i := actionLineRe.FindStringIndex(speech); i != nil {
+					speech = speech[:i[0]]
+				}
+				return cleanSpeech(speech), reply[k[2]:k[3]], normParamKeys(kv)
+			}
+		}
+	}
 	if m == nil {
 		if k := actionKVLineRe.FindStringSubmatchIndex(reply); k != nil {
 			if kv := parseActionKV(reply[k[4]:k[5]]); kv != nil {

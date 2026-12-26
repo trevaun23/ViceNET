@@ -27,6 +27,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -149,10 +151,31 @@ func bizDecisionOK(ev *bizEvent, yes bool, forced bool) (bool, string) {
 	}
 	said, at := bizLastPlayerLine(ev) // (2.2.44) said to any of them
 	if time.Since(at) < 2*time.Minute && said != "" {
-		if yes && bizAgreeRe.MatchString(said) && !gunNegRe.MatchString(said) {
+		if yes && bizSaysYes(said) && !gunNegRe.MatchString(said) {
 			return true, ""
 		}
 		if !yes && bizRefusalRe.MatchString(said) {
+			return true, ""
+		}
+	}
+	// (2.2.52) anything the player said to any of them since they made their pitch: a yes stands unless a no came
+	// after it ("alright, fine. Let's do it. I agree to $5000", then "well, we doing this or what?")
+	if yes {
+		var lines []playerLine
+		for _, id := range append([]string{ev.Leader}, ev.IDs...) {
+			lines = append(lines, playerLinesToSince(id, bizSaidAt(ev).Add(-5*time.Second))...)
+		}
+		sort.Slice(lines, func(i, j int) bool { return lines[i].at.Before(lines[j].at) })
+		agreed := false
+		for _, l := range lines {
+			switch {
+			case bizRefusalRe.MatchString(l.text) || bizSaysNo(l.text):
+				agreed = false
+			case bizSaysYes(l.text) && !gunNegRe.MatchString(l.text):
+				agreed = true
+			}
+		}
+		if agreed {
 			return true, ""
 		}
 	}
@@ -327,11 +350,38 @@ func notePlayerLineTo(target, text string) {
 		return
 	}
 	lastToMu.Lock()
-	lastTo[intentKeyOf(target)] = struct {
+	k := intentKeyOf(target)
+	lastTo[k] = struct {
 		text string
 		at   time.Time
 	}{text, time.Now()}
+	l := append(recentTo[k], playerLine{text, time.Now()})
+	if len(l) > 8 {
+		l = l[len(l)-8:]
+	}
+	recentTo[k] = l
 	lastToMu.Unlock()
+}
+
+// (2.2.52) the last few lines, not only the last: "I agree to $5000" then "well, we doing this or what?" is a yes
+type playerLine struct {
+	text string
+	at   time.Time
+}
+
+var recentTo = map[string][]playerLine{} // (lastToMu)
+
+// playerLinesToSince: what the player said to them since t, oldest first.
+func playerLinesToSince(target string, t time.Time) []playerLine {
+	lastToMu.Lock()
+	defer lastToMu.Unlock()
+	var out []playerLine
+	for _, x := range recentTo[intentKeyOf(target)] {
+		if x.at.After(t) {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 func lastPlayerLineTo(id string) (string, time.Time) {
@@ -506,3 +556,24 @@ func bizQuestCatchUp(q *Quest, o *QuestObjective) (objResult, bool) {
 	}
 	return objResult{}, false
 }
+
+// bizSaysYes (2.2.52): the player takes the deal, however they put it ("let's do it", "I agree", "yeah sure, here's
+// the keys", "sounds good", "I'm in"). Only bizAgreeRe's few phrases ("deal", "I'll pay") counted before.
+var bizYesRe = regexp.MustCompile(`(?i)\b(yes|yeah|yea|yep|yup|sure|ok(ay)?|alright|aight|fine|deal|agreed?|i agree|i accept|accepted|let'?s (do (it|this)|go( with it)?|make it happen)|do it|go ahead|i'?m (in|down)|count me in|sounds (good|great|fair)|works for me|you got (it|a deal|yourself a deal)|take (it|the deal|the offer|the money)|here'?s (the|your|my) (money|cash|keys?)|i'?ll (pay|do it|take it|sign)|we have a deal|we'?re doing (it|this)|it'?s a deal|why not|bet)\b`)
+var bizNoStartRe = regexp.MustCompile(`(?i)^\W*(no|nah|nope|not|never|don'?t|i (won'?t|refuse|decline|pass)|pass)\b`)
+
+var bizStrongYesRe = regexp.MustCompile(`(?i)\b(deal|agreed|i agree|i accept|accepted|let'?s (do (it|this)|make it happen)|go ahead|i'?m (in|down)|count me in|sounds (good|great|fair)|works for me|you got (it|a deal|yourself a deal)|take (the deal|the offer|the money)|here'?s (the|your|my) (money|cash|keys?)|i'?ll (pay|do it|take it|sign)|we have a deal|we'?re doing (it|this)|it'?s a deal)\b`)
+var bizHedgeRe = regexp.MustCompile(`(?i)\b(but|what|why|how|who|maybe|depends|if you|first)\b`)
+
+// a plain "yeah", "sure", "fine" counts when it isn't a question or hedged ("ok, what do you want?" isn't a yes)
+func bizSaysYes(said string) bool {
+	if bizNoStartRe.MatchString(said) || bizRefusalRe.MatchString(said) {
+		return false
+	}
+	if bizAgreeRe.MatchString(said) || bizStrongYesRe.MatchString(said) {
+		return true
+	}
+	return bizYesRe.MatchString(said) && !strings.Contains(said, "?") && !bizHedgeRe.MatchString(said)
+}
+
+func bizSaysNo(said string) bool { return bizNoStartRe.MatchString(said) }

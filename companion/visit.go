@@ -721,9 +721,26 @@ func runVisit(v *Visit) {
 			}
 			if d <= 30 && !v.attacked {
 				if p.Veh {
-					if !v.outOfCar {
-						v.outOfCar = true
-						sendCmd("ACT", "leave_vehicle", v.Ent, noID, "")
+					// (2.2.52) told again every 4 s (one order wasn't enough: Eliezer sat in his car 2 m from Jason
+					// and the fight never started); after three tries the game's own combat takes them out of the
+					// car, or at you from it
+					if time.Since(v.lastCmd) > 4*time.Second {
+						v.lastCmd = time.Now()
+						v.leaveTries++
+						if v.leaveTries <= 3 {
+							v.outOfCar = true
+							sendCmd("ACT", "leave_vehicle", v.Ent, noID, "")
+						} else {
+							tg := v.Target
+							if tg == "player" {
+								tg = noID
+							}
+							sendCmd("ACT", "arm_if_unarmed", v.Ent, noID, "")
+							sendCmd("ACT", "attack", v.Ent, tg, "")
+							if v.leaveTries == 4 {
+								docWrite("visit", v.Name+": wouldn't get out of their car: the attack starts anyway (the game's combat brings them out)")
+							}
+						}
 					}
 					continue
 				}
@@ -839,7 +856,7 @@ func runVisit(v *Visit) {
 			return
 		case v.companion && !p.Veh:
 			continue // following you: the follow task brings them over
-		case d <= 4:
+		case d <= 4 || (v.Target == "player" && d <= approachArriveM()): // (2.2.51) they stop further off from you
 			v.State = "arrived"
 			visitOnWay.Delete(v.Ent)
 			// (1.21) they say something about why they came (the texts), then stay with the player

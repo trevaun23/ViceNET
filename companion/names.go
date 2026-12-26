@@ -118,6 +118,9 @@ func setNameParts(id, first, middle, last string) {
 			return
 		}
 		before = n.Name
+		if first != "" && !nameFitsSex(first, n.Male) { // (2.2.51) a name of the other sex never goes on them
+			first = ""
+		}
 		if first != "" && n.Spoken == 0 && n.VNID == "" && !n.KnowsName {
 			n.First = first // nobody has heard them yet: the first name can still change to one that fits
 		} else if n.First == "" {

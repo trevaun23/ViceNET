@@ -68,6 +68,7 @@ func combatWho(id string) string {
 // trackCombat runs on every world update (detectEvents): the triggers, the changes, the end.
 func trackCombat(cur *Snapshot, old map[string]Ped) {
 	now := time.Now()
+	notePedsSeen(cur)       // (2.2.52)
 	if scanRealFight(cur) { // (2.1.74)
 		realFightMu.Lock()
 		lastRealFight = now
@@ -102,8 +103,8 @@ func trackCombat(cur *Snapshot, old map[string]Ped) {
 			// fight, a memory or an event
 		case p.Dmg && !o.Dmg:
 			hit, hitBy = true, "player"
-		case o.HP > 0 && p.HP > 0 && p.HP < o.HP-4:
-			hit, hitBy = true, p.Tgt
+		case o.HP > 0 && p.HP > 0 && p.HP < o.HP-4 && !justArrived(p.ID) && hurtHasCause(cur, p):
+			hit, hitBy = true, p.Tgt // (2.2.52) health going down with nothing near them isn't someone hitting them
 		case p.Hitv && !o.Hitv && !lateVehMark(p.ID):
 			hit, hitBy = true, "car"
 		case p.Stun && !o.Stun:

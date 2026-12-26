@@ -105,7 +105,7 @@ func drawPhone(f *frame, now time.Time) {
 		// input bar
 		iy := bottom - 0.078
 		f.rect(sx+0.006, iy, sw-0.012, 0.040, 0x262A34FF)
-		vis := []rune(phoneShown())
+		vis := phoneTyped
 		if len(vis) > 26 {
 			vis = vis[len(vis)-26:]
 		}

@@ -51,6 +51,7 @@ type scenPoint struct {
 	Fails     int       `json:"failures"`
 	FirstSeen time.Time `json:"first_seen"`
 	Archived  bool      `json:"archived,omitempty"` // (2.2.38) set aside on the dashboard: never used, never re-learned
+	Inside    *bool     `json:"inside,omitempty"`   // (2.2.55) in the game's interior there (nil: not known)
 }
 
 type wpBoundary struct {
@@ -203,15 +204,15 @@ func wpObserve(s *Snapshot) {
 	loadStaff()
 	staffMu.Lock()
 	type wk struct {
-		name    string
-		x, y, r float64
+		name       string
+		x, y, z, r float64
 	}
 	var works []wk
 	seenW := map[string]bool{}
 	for _, e := range staff.Employees {
 		if e.Status == "active" && e.WorkName != "" && !seenW[e.WorkName] {
 			seenW[e.WorkName] = true
-			works = append(works, wk{e.WorkName, e.WorkX, e.WorkY, 0})
+			works = append(works, wk{e.WorkName, e.WorkX, e.WorkY, e.WorkZ, 0})
 		}
 	}
 	staffMu.Unlock()
@@ -233,15 +234,22 @@ func wpObserve(s *Snapshot) {
 			continue
 		}
 		for _, w := range works {
-			if math.Hypot(p.X-w.x, p.Y-w.y) > w.r {
+			if math.Hypot(p.X-w.x, p.Y-w.y) > w.r || !atWorkHeight(p.Z, w.z) { // (2.2.55) and on its floors
 				continue
 			}
 			id := fmt.Sprintf("%s@%d,%d", w.name, int(math.Round(p.X)), int(math.Round(p.Y)))
+			if math.Abs(p.Z-w.z) > 2.5 && w.z != 0 {
+				id += fmt.Sprintf("@%d", int(math.Round(p.Z))) // (2.2.55) another floor: another spot
+			}
 			pt := wpPoints[id]
 			if pt == nil {
 				pt = &scenPoint{ID: id, Work: w.name, X: p.X, Y: p.Y, Z: p.Z, Scen: uint32(p.Scnt), FirstSeen: now}
 				wpPoints[id] = pt
-				wpNote(fmt.Sprintf("spot seen at %s: scenario %08X (%.0f,%.0f)", w.name, uint32(p.Scnt), p.X, p.Y))
+				wpNote(fmt.Sprintf("spot seen at %s: scenario %08X (%.0f,%.0f,%.0f)", w.name, uint32(p.Scnt), p.X, p.Y, p.Z))
+			}
+			if p.Int != nil && *p.Int >= 0 { // (2.2.55) inside or out, as the game has it
+				in := *p.Int > 0
+				pt.Inside = &in
 			}
 			pt.Occupant, pt.OccAt = p.ID, now
 			if pt.Reserved == p.ID {
@@ -306,7 +314,8 @@ func emoteName(h uint32) string {
 
 // wpRolePoint: a free, unreserved spot at the workplace whose seen scenario fits the role profile (its name
 // starts with one of the profile's scenario words, or shares its furniture), reserved for id. Nearest first.
-func wpRolePoint(work, id, profile string, x, y float64) *scenPoint {
+func wpRolePoint(work, id, profile string, x, y, workZ float64) *scenPoint {
+	mode := stationOf(work)
 	words := occupationScenarios[profile]
 	wplMu.Lock()
 	defer wplMu.Unlock()
@@ -316,7 +325,7 @@ func wpRolePoint(work, id, profile string, x, y float64) *scenPoint {
 	var best *scenPoint
 	bd := 1e9
 	for _, pt := range wpPoints {
-		if pt.Work != work || pt.Occupant != "" || pt.Reserved != "" || pt.Fails >= 3 || pt.Archived {
+		if pt.Work != work || pt.Occupant != "" || pt.Reserved != "" || pt.Fails >= 3 || pt.Archived || !spotFits(pt, workZ, mode) {
 			continue
 		}
 		name := emoteName(pt.Scen)
@@ -343,16 +352,17 @@ func wpRolePoint(work, id, profile string, x, y float64) *scenPoint {
 }
 
 // wpFreePoint: a known, free, unreserved spot at the workplace near (x,y), reserved for id.
-func wpFreePoint(work, id string, x, y float64) *scenPoint {
+func wpFreePoint(work, id string, x, y, workZ float64) *scenPoint {
+	mode := stationOf(work)
 	wplMu.Lock()
 	defer wplMu.Unlock()
 	var best *scenPoint
 	bd := 1e9
 	for _, pt := range wpPoints {
-		if pt.Work != work || pt.Occupant != "" || pt.Reserved != "" || pt.Fails >= 3 || pt.Archived {
+		if pt.Work != work || pt.Occupant != "" || pt.Reserved != "" || pt.Fails >= 3 || pt.Archived || !spotFits(pt, workZ, mode) {
 			continue
 		}
-		d := math.Hypot(pt.X-x, pt.Y-y) + rand.Float64()*10
+		d := math.Hypot(pt.X-x, pt.Y-y) + math.Abs(pt.Z-workZ) + rand.Float64()*10
 		if d < bd {
 			best, bd = pt, d
 		}
@@ -393,7 +403,7 @@ func staffSandboxTick() {
 		if !ok || p.Dead || p.Combat || p.Veh || s.distToPlayer(p) > 150 {
 			continue
 		}
-		if !onShift(e, s) || math.Hypot(p.X-e.WorkX, p.Y-e.WorkY) > math.Max(wpRadius(e.WorkName), 40)+8 {
+		if !onShift(e, s) || math.Hypot(p.X-e.WorkX, p.Y-e.WorkY) > math.Max(wpRadius(e.WorkName), 40)+8 || !atWorkHeight(p.Z, e.WorkZ) {
 			continue
 		}
 		wplMu.Lock()
@@ -438,7 +448,7 @@ func staffSandboxTick() {
 			// (2.2.35) interaction first: a real spot at this workplace where that kind of work has been seen
 			// done (a counter, a bar, a shelf, a wall), reserved and walked to; the game's own scenario point
 			// plays the animation there. A scenario that needs furniture is never played where they stand.
-			if pt := wpRolePoint(e.WorkName, n.ID, pr, p.X, p.Y); pt != nil {
+			if pt := wpRolePoint(e.WorkName, n.ID, pr, p.X, p.Y, e.WorkZ); pt != nil {
 				sendCmd("ACT", "use_near", n.ID, noID, fmt.Sprintf("%.1f,%.1f,%.1f", pt.X, pt.Y, pt.Z))
 				st.resPoint, did = pt.ID, fmt.Sprintf("walked to a %s spot (%s, scenario %08X)", pt.Kind(), pt.ID, pt.Scen)
 				break
@@ -447,7 +457,13 @@ func staffSandboxTick() {
 				if wpNeedsFurniture(name) {
 					// the game's nearest real point around their work spot (the counter they work at): if it has
 					// none within 6 m nothing plays and they keep standing (no counter-wiping in thin air)
-					sendCmd("ACT", "use_near", n.ID, noID, fmt.Sprintf("%.1f,%.1f,%.1f", e.WorkX, e.WorkY, e.WorkZ))
+					ax, ay, az := e.WorkX, e.WorkY, e.WorkZ
+					if stationOf(e.WorkName) == stationInterior {
+						if sp, ok := innerOf(e.WorkName); ok {
+							ax, ay, az = sp.X, sp.Y, sp.Z // (2.2.55) inside only: the inside spot
+						}
+					}
+					sendCmd("ACT", "use_near", n.ID, noID, fmt.Sprintf("%.1f,%.1f,%.1f", ax, ay, az))
 					st.lastScen, did = h, "the game's nearest point by their work spot (wanted: "+name+", which needs furniture)"
 				} else {
 					sendCmd("ACT", "scenario", n.ID, noID, fmt.Sprintf("%d:%d", h, dur*1000))
@@ -455,7 +471,7 @@ func staffSandboxTick() {
 				}
 			}
 		case "environment":
-			if pt := wpFreePoint(e.WorkName, n.ID, p.X, p.Y); pt != nil {
+			if pt := wpFreePoint(e.WorkName, n.ID, p.X, p.Y, e.WorkZ); pt != nil {
 				sendCmd("ACT", "use_near", n.ID, noID, fmt.Sprintf("%.1f,%.1f,%.1f", pt.X, pt.Y, pt.Z))
 				st.resPoint, did = pt.ID, "a spot seen used here ("+pt.ID+")"
 			} else {

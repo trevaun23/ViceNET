@@ -1,5 +1,138 @@
 # ViceNet changelog
 
+## 2.2.55
+
+**Workplaces take height into account.** Before, only how far across the ground someone was from the work spot counted. A spot two floors up or down, or one on another floor directly above, counted as "at work", and the activity spots they were sent to could be on any floor. Now there's a height range: by default anywhere within 8 m above or below the work spot (about two floors). You can set it on the Employees page, under Locations & ledger. Spots outside that range aren't used, activity spots on different floors are kept apart, and anyone who settles outside it is walked back.
+
+**Choose where staff are stationed, for each place.** On Employees → Locations & ledger, each place has **Staff stationed**: Inside and outside (the default, as before), Exterior only, or Interior only. It applies to every employee and crew member working there. "Inside" is the game's own interior at the spot. With Exterior only or Interior only, anyone who stays on the wrong side for 3 seconds is walked back, out of whatever spot they were using, and only activity spots on the right side are used.
+- **Interior only:** ViceNet looks for a walkable spot inside the building near the work spot (on the game's navigation mesh for people, inside an interior). It does this when you're near the place and staff are there. That spot becomes the staff's base, and they look for things to do within 12 m of it instead of out in the street.
+- **No inside found:** they stay where they can be, rather than walking into walls looking for a door.
+
+**A warning for buildings with no interior.** Every place with staff is checked for an inside when you're near it. When none is found, the place gets a warning: the building may have no inside the game lets anyone walk into. With Interior only set, the staff stay outside until an inside is found. A place that hasn't been checked yet says so. Places marked as having no interior are checked again every half hour.
+
+## 2.2.54
+
+**People who hear you say a name know it.** You told Kiara "im here with flor and debbie", and she still called them "that woman". ViceNet only took a name as heard when it was written with a capital letter, and you type in lower case. Your own lines now count in any case: everyone in earshot learns the names of the people around that you say.
+
+**No more "My bad, that woman."** When someone calls out a name they don't know ("My bad, Flor."), the name is now left out ("My bad.") instead of being turned into a label. A name mentioned in the middle of a line is still described ("the woman in the red top"), and "the man in the none" (when ViceNet had no outfit to describe) is now just "that guy".
+
+**Someone whose part in a job is done knows it.** Jessica Zhang handed you the encrypted flash drive for Kiara's job. Once her step was done, nothing about the job was left in her prompt; it said she'd just run into you. So she said you could have the drive "after you answer my question" and asked for $300 up front, for a drive you already had. Now anyone whose part is done (in a job under way, or one that ended in the last 3 hours) is told what they did ("you already handed the encrypted flash drive to Jason. You don't have it any more, it's done and paid for"), what you do next, and that the person who sent you is alive. Her "Bishop's dead" came from a different Bishop she knew who died. They never get the chance run-in note.
+
+**Handing something over is free unless the job says otherwise.** The person holding an item for you is told it's already arranged and you owe them nothing. A price is only asked when the step has one, and then only that amount.
+
+**The person you're sent to meet knows they're the one you're meeting.** 2.2.52 gave Jessica "Jason's step (theirs, not yours): Meet Jessica Zhang". She's now told "Jason is coming to meet you: Kiara Bishop sent them". The same goes for someone you're sent to talk round or ask something.
+
+**One call-out per person per job.** Jessica called out to you for "meet her", then again a few seconds later for "hand over the drive". Once someone has called out to you for a job, they don't again for its next step.
+
+**Your companions know the job you're on.** The people with you (companions, bodyguards) get each job you're on: who it's for, what's done and what's next. Before this they only reacted when a step finished and then forgot it.
+
+## 2.2.53
+
+**Nobody complains about a punch you never threw.** Near a gang spot, men who'd just come into range lost some health with nobody near them (the game sets a ped's health as it spawns, or something out of sight hurt them). ViceNet read any drop in health as being hit, and its fallback was "a punch or a blow", so they cried out about their jaw, asked who hit them and squared up to you from out of sight. Now a hit needs something the game actually shows: you damaged them, a car, a shot just now, a stun or knock-down, or someone right beside them fighting. Health lost in someone's first 10 seconds in range never counts. This covers both the "hurt out of nowhere" cry and the "someone hit you" fight start.
+
+**Edit an NPC's details on the dashboard.** An NPC's page has a new **Edit Details** tab for their full name, nickname, sex, date of birth, age and occupation. When the age doesn't fit the date of birth it says so, and one button sets the age from the date. Dates of birth and ages could disagree in two ways: the bio's date and the record's could differ, and the age wasn't recalculated from the date. Now there's one date of birth, and the age follows it whenever a bio is written and when the game starts.
+
+**Memory importance.** On the Memories & Thoughts tab, each memory has an **importance** link next to edit and delete. Set it from 0 to 100; higher is recalled more often.
+
+**Edit the conversation history.** A new **Conversation** tab lists the lines an NPC remembers saying and hearing, which is what goes into their prompt as the recent conversation. Edit, delete or add a line when the AI went off track, so they stop building on it.
+
+**Edit texts.** On the Phone page and on an NPC's new **Texts** tab, each text has edit and delete links. You can also write a text into the chat, from them or from you, without sending anything or getting a reply.
+
+## 2.2.52
+
+**Saying yes to a business visit counts.** You told the NeonPulse crew "alright, fine. Let's do it. I agree to $5000", then "well, we doing this or what?", then "yeah sure, here's the keys". None of it counted, and their replies took a long time.
+- **Many more ways to say yes.** "Let's do it", "I agree", "sounds good", "I'm in", "here's the keys", "go ahead" and the like are a yes, decided straight from your words. A plain "yeah", "sure" or "fine" counts too when it isn't a question or hedged ("ok, what do you want?" isn't a yes).
+- **Everything you said counts.** Everything you said to any of them since their pitch is checked, not only your last line. A yes stands unless a no comes after it.
+- **Their answers aren't thrown away for naming a colleague.** A check that stops people talking about someone standing right there dropped their answers twice. "Smart call. Tyrone, hand him the cash" speaks TO Tyrone, and visitors may talk about a colleague who came with them ("Tyrone's got the paperwork"). Each drop cost a second AI call before nothing was said, which is why they took so long to reply.
+- **No stale status after they leave.** The visit no longer shows "Waiting for: the leader isn't in the game" once it's over.
+- **When you're there, they spawn close.** If no spot 5–12 m from you is free, a spot up to 22 m away is tried before they pull up further off and walk over. They had come from 53 m away and taken three minutes to start talking.
+
+**People in a job know which part is theirs.** A job's steps are written for you ("Get a pack of HVAC filters from the store clerk"), and they were passed to the people in it word for word, so Luis, who was handing the filters over, said he was there to pick them up, and Dariela, who asked for them, said she'd got them and was dropping them off at your place. Each person in a step now gets their own part in their own words ("you're the one handing the HVAC filter pack over: Jason is picking it up from you for Dariela"; "Jason is bringing you the HVAC filter pack"). The giver's note says the steps are yours, not theirs, and that they don't have the thing until you hand it over; that note is now kept in every prompt.
+
+**The person who gave you a job isn't surprised to see you.** Dariela was also told it was a chance run-in ("nobody planned this, you didn't expect them"), so she said "Didn't expect to see you here" and asked what brought you out. Anyone whose job you're on (offered, under way, or ended in the last 3 hours), or whose step you're on, no longer gets the chance run-in note, and the greeting tells the giver never to act surprised.
+
+**The mod's own cues aren't your requests.** A cue the mod sent an NPC ("Jason is walking up to you right now...") and a job's title were being recorded as things you'd asked them, so Dariela's prompt said you'd asked her for "Pick up HVAC filter for Dariela". Only your own words open a request now.
+
+**One reaction when a job ends.** Finishing the last step got two reactions from the giver (the step, then the whole job). The step's reaction is dropped when the job is done.
+
+**A hostile visitor in a car gets out and fights.** Eliezer Cortez came for a grudge, stopped 2 m from you and stayed in his car, so the fight never started. The order to get out had been sent only once. It's now sent again every 4 s, and after three tries the attack starts anyway: the game's own combat brings them out of the car (or has them fight from it).
+
+**Friends on an outing say goodbye.** A friend who joined you for a hangout now says goodbye (a short remark about the time you had) before heading off, instead of walking away without a word.
+
+**The horn.** A horn from another car (a visitor driving off) is now described as theirs, not yours. Debbie told you to stop leaning on the horn when it was someone else.
+
+## 2.2.51
+
+**Names always fit the person.** A business visitor introduced herself as "Carla" while the game had spawned a man, Errol. The visit was written before anyone was spawned, and the model gave the visitors names.
+- Business visit plans no longer name the visitors or give their sex.
+- Once the crew are there and named, any name the plan made up for them is replaced with the real ones, in order (the first goes to the leader). This covers the opener, purpose, deal, both endings and the outcomes.
+- Everywhere else a name comes from text, it can't land on a ped of the other sex:
+  - a friend called by name is spawned as the matching sex;
+  - a mission's new person takes the sex of their name;
+  - a bio or persona name of the other sex is refused, and the ped keeps its own.
+- This uses ViceNet's name lists plus common first names. A name that isn't on them, or is used for both sexes, isn't checked.
+
+**Business visits set things in motion.** What happens in a visit now carries on afterwards.
+- **Threats become real.** "Say no and we call the VCPD": refuse them, and the VCPD comes to the place later that day as a police visit (the next morning if it's late). Crews you turn away come back with more people.
+- **Every visit has more ways to end:**
+  - You kill one of them: payback from a crew, the police from anyone else.
+  - You came, then left before it was settled: they come back about it.
+  - You point a gun at one of them for a few seconds: a crew fights, anyone else backs off, leaves and calls the VCPD.
+- **Leaving after agreeing isn't leaving early.** If you agreed and went off to do what was asked, it ends as agreed.
+- **Visits remember the place.** The next visit at a place is planned knowing earlier visits there, what they set in motion, and recent fights within a few blocks.
+- **New "Business visits" tab** on Missions & Hangouts: what's coming, how each visit went, and what each one set in motion.
+
+**Loading an earlier save.** ViceNet now keeps a timeline of real time against game time for the save chain. When the game's clock comes back more than 30 game minutes behind the furthest point ViceNet has seen, it asks once, in game and on the dashboard: wipe everything that hasn't happened yet?
+- **Yes** removes what ViceNet wrote after the moment the game last stood at that time: memories, diary entries, missions and hangouts, business visit records and what they set in motion.
+- **No** keeps everything and doesn't ask again for that point.
+- Not wound back: relationships, people met since (they stay, without the memories), and BuckMe money.
+
+**People stop further away when they walk up to you.** Visitors, friends and business visit leaders now stop 6.6 m from you, 5 m further than before. You can set this on the dashboard (1.6–15 m). The TALK prompt still needs you to walk up close.
+
+**Dashboard.**
+- **Real page addresses.** Every page has its own address (`/plugins`, `/npc/<id>/memories`) instead of `#plugins`. Old `#` links still work, and so do the browser's Back and Forward buttons.
+- **Page names and loading.** The browser tab shows which page you're on. Heavier pages show a loading screen instead of the last page.
+- **Open sections stay open.** Refreshes no longer close what you opened: the IntelEngine page's "Quest stages" closed every 4 seconds.
+- **YAML folders.** Buttons on Actions and Triggers open the actions and triggers YAML folders in File Explorer.
+- **Edit memories and diaries.** You can edit or delete memories and diary entries by hand on an NPC's Memories tab.
+- **Uninstall local Whisper.** The local Whisper (speech-to-text) can now be uninstalled: it stops and its folder (whisper.cpp and the models) is deleted.
+
+## 2.2.50
+
+**ViceNet's people react when you're attacked, and your friends fight for you.** Debbie, let go a minute earlier and walking to her car, stood through a nemesis ambush with no fear and no help. Three things held her:
+- ViceNet's walk to her car, re-sent every 2 s.
+- Her talk package.
+- The game's reactions, which had been switched off when she was calmed next to you. The plugin never gave ViceNet's own people their reactions back, even in danger.
+
+Now, whenever someone is fighting you (or one of your companions) within 90 m:
+- **People who are at least your friends** take on the nearest attacker, if they're within 45 m and on foot and aren't your companions (someone you just let go, a friend on an outing, a contact nearby).
+- **Everyone else ViceNet is handling** nearby is let go: talk packages and holds come off, and the game's own reactions take over, so they run, take cover or cower.
+- **ViceNet's own errands wait** for 45 s for those people (walking to their car, being brought to a mission step), so they don't pull them back into the line of fire.
+- **Calmed people get their reactions back.** The plugin now restores reactions to everyone it calmed next to you when there's danger, ViceNet's own people included.
+
+Companions keep their own fight handling. Business visit crews keep theirs.
+
+Two new settings, on by default, on the dashboard next to "Companions join your fights": **Your friends fight for you too** and **ViceNet's people react to danger**.
+
+## 2.2.49
+
+**Text box hotkey after Alt+Tab.** The hotkey stopped opening the text box after switching to another window and back, until Ctrl+Alt was pressed.
+- The cause: Windows never tells the game that Alt (or Ctrl) was released when you switch windows. 2.2.46 had started sending the plugin's own record of held keys, which then stayed "held" forever.
+- The plugin now sends what Windows says is held, as before 2.2.46. It also forgets its own record whenever the window in front changes.
+- A hotkey without modifiers opens the text box again whenever typing is allowed.
+
+**Text box editing taken out.** The 2.2.45–2.2.46 text box changes are reverted: Ctrl shortcuts, selecting, moving the cursor, and the inline cursor and [selection]. The talk box and the phone are back to typing at the end, as in 2.2.44.
+
+**Calling up a friend.**
+- **Someone new when you ask for it.** "A friend I've never met", "another girl like you" or "not Ricky" now always brings a new friend, never someone you've already met. Before, Debbie called Tanya and Tanya called Ricky.
+- **The name they give is kept.** When someone calls a friend by a name, they say that name, even if another person in the game shares it and they don't know them. Before, Debbie's "I'll call Tasha" came out as "I'll call that woman".
+- **Actions written as calls work.** Like `BringFriend(name="Tasha", who="…")`. They used to do nothing.
+- **When the description is copied.** If the model copies "for a new friend" as the description, the kind of friend is taken from what you asked for.
+- **Hangouts can bring someone new.** InviteFriendToHangout can now bring a friend you've never met:
+  - During an outing, they're made and come over.
+  - For a plan, they're made with the outing.
+  - Before, it failed with "you don't know anyone called that".
+
 ## 2.2.48
 
 **Business visitors park at the kerb.** Their car was placed a fixed 4.6–7.4 m from the middle of the road, which is still a lane on a wide road. ViceNet now asks the game for its own roadside point (the plugin's new `ROADSIDE` query) and parks there, facing along the road on that side. When no safe spot is found, they come on foot instead of their car being dropped at a random point, which was often in the road.

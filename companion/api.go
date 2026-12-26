@@ -88,6 +88,9 @@ func apiV1(mux *http.ServeMux) {
 	apiLife(h)       // (2.2.2 apilife.go) schedules, homes, work, tourists, households, and 2.1.47-2.2.1's features
 	apiQuests(h)     // (2.2.5 quest_api.go) quests
 	apiHangouts(h)   // (2.2.41 hangouttpl.go) hangouts from the dashboard
+	apiBizVisits(h)  // (2.2.51 bizconseq.go) business visits, how they went, what they set in motion
+	apiOpenFolder(h) // (2.2.51 openfolder.go) the YAML folders in File Explorer
+	apiRollback(h)   // (2.2.51 rollback.go) an earlier save loaded: wipe what hasn't happened yet?
 	apiGoto(h)       // (2.2.6 actor_goto.go) send someone somewhere, hear back how it went
 
 	// ---- mods

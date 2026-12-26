@@ -255,6 +255,9 @@ func bringToStep(s *Snapshot, q Quest, o *QuestObjective, l *QuestLocation, who 
 		presLog(k, fmt.Sprintf("%s: %s isn't someone ViceNet keeps: can't be brought to %s", q.Title, who, l.Label))
 		return
 	}
+	if threatHolds(n.ID) { // (2.2.50) trouble near you: not walked anywhere now
+		return
+	}
 	if n.Deceased || n.Following || n.Guard {
 		return // dead, or a companion of yours (comes with you: never moved by a quest)
 	}
@@ -581,6 +584,8 @@ var (
 // runQuestGreet (2.2.14): the person a job sends you to speaks first when you walk up (within 14 m, on foot or
 // slow), once per step: who they are, that they're the one, what it's about, in their own voice. You walked up to
 // the envelope man and he had nothing to say until you asked "are you the guy?"; Rosario stood there silent too.
+var greetedPerson = map[string]time.Time{} // (greetMu) quest/person -> when they called out
+
 func runQuestGreet() {
 	for {
 		time.Sleep(time.Second)
@@ -612,17 +617,26 @@ func runQuestGreet() {
 				continue
 			}
 			k := q.ID + "/" + o.ID
-			what := objWords(q, &o)
+			what := stepForPerson(q, &o, n.VNID) // (2.2.52) their part, in their words
 			var trig string
 			if q.GiverID == n.VNID {
-				trig = fmt.Sprintf("(%s is walking up to you right now: you sent them on your job (%s) and this step is: %s. You see them coming: call out first, a short line that greets them like you were waiting for them and goes straight to it.)", playerName(), q.Title, what)
+				trig = fmt.Sprintf("(%s is walking up to you right now: you sent them on your job (%s): %s. You were waiting for them: call out first, a short line that greets them like you were expecting them and goes straight to it. Never act surprised to see them or ask what brings them here.)", playerName(), q.Title, what)
 			} else {
-				trig = fmt.Sprintf("(%s is walking up to you right now: %s sent them to you for this: %s. You spot them first: call out, one short line, so they know you're the one they're looking for: you're expecting someone from %s, and what it's about. In your own voice.)", playerName(), q.GiverName, what, firstWord(q.GiverName))
+				trig = fmt.Sprintf("(%s is walking up to you right now: %s sent them to you. Your part: %s. You spot them first: call out, one short line, so they know you're the one they're looking for: you're expecting someone from %s, and what it's about. In your own voice.)", playerName(), q.GiverName, what, firstWord(q.GiverName))
 			}
 			// (2.2.15) the line is made ahead while you're still coming (within 50 m), so it's ready the moment you're
 			// close (it took 22 s and your "hey" came first); it's owed until said: if you speak first, their answer
 			// starts with it
 			greetMu.Lock()
+			// (2.2.54) one call-out per person per job: Jessica called out for "meet her", then again a few seconds
+			// later for "she hands over the drive"
+			pk := q.ID + "/person/" + n.VNID
+			if t, ok := greetedPerson[pk]; ok && time.Since(t) < 10*time.Minute && !greeted[k] {
+				greeted[k], greetPrep[k] = true, true
+			}
+			if d <= 14 {
+				greetedPerson[pk] = time.Now()
+			}
 			prepped, done := greetPrep[k], greeted[k]
 			greetPrep[k] = true
 			if d <= 14 {

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math/rand"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -163,6 +164,12 @@ func bringFriendAtMode(n NPC, pedID, ask, wantName string, at *[3]float64, byAct
 	if base == "" {
 		base = modelNameFor(p.MK)
 	}
+	// (2.2.51) a friend called by name is the sex the name is ("Tasha" never comes as a man)
+	if wf := friendFirstName(wantName); wf != "" {
+		if m, known := nameSex(wf); known && !strings.Contains(" "+strings.ToLower(ask)+" ", map[bool]string{true: " man ", false: " woman "}[m]) {
+			ask = strings.TrimSpace(ask + map[bool]string{true: " man", false: " woman"}[m])
+		}
+	}
 	name := pickFriendModel(base, ask)
 	if name == "" {
 		return "", fmt.Errorf("no ped model fits %q", ask)
@@ -221,6 +228,10 @@ func bringFriendAtMode(n NPC, pedID, ask, wantName string, at *[3]float64, byAct
 		}
 	}
 	wantFirst := friendFirstName(wantName)
+	if f := getNPC(id); f != nil && wantFirst != "" && !nameFitsSex(wantFirst, f.Male) {
+		docWrite("friend", fmt.Sprintf("%s: the friend who came is a %s, so not %q: their own name", n.Name, map[bool]string{true: "man", false: "woman"}[f.Male], wantFirst))
+		wantFirst = "" // (2.2.51) never a name of the other sex on them
+	}
 	if f := getNPC(id); f != nil && wantFirst != "" {
 		// the name the NPC used for them, kept through persisting (KeepFirst)
 		withNPC(id, func(x *NPC) {
@@ -362,6 +373,28 @@ func friendArrives(id, host string) {
 // from out of sight.
 func fetchNamedFriend(s *Snapshot, n NPC, name, ask string) string {
 	name = strings.TrimSpace(name)
+	// (2.2.49) "who" copied from the description ("for a new friend") is no description: the player's own words are
+	if a := strings.ToLower(strings.TrimSpace(ask)); a == "" || strings.Contains(a, "new friend") || a == "a friend of yours" || a == "friend" || a == "a friend" {
+		if said, at := lastPlayerLineTo(firstNonEmpty(n.ID, n.Key)); said != "" && time.Since(at) < 3*time.Minute {
+			ask = said
+		}
+	}
+	// (2.2.49) asked for someone NEW ("a friend I've never met", "another girl like you", "not Ricky"): Debbie called
+	// Tanya, and Tanya called Ricky, both people Jason already knew. Someone the player has met (or who's with
+	// you already) is never the one who comes then: a new friend does, under the name they said.
+	if o, ok := friendByFirst(n, s, name); name != "" && ok && playerHasMet(o) && (wantsNewFriend(n) || saidNotThem(n, strings.Fields(firstNonEmpty(o.First, o.Name) + " x")[0])) {
+		{
+			publish("action", n.Name, "BringFriend: "+playerName()+" asked for someone new, and they know "+o.Name+": a new friend comes instead", nil)
+			// a name of their own: another "Ricky" would be taken for the one you know (they're introduced by name
+			// when they get there)
+			id, err := bringFriendAtMode(n, n.ID, ask, "", nil, true)
+			if err != nil {
+				publish("action", n.Name, "BringFriend: "+err.Error(), nil)
+				return ""
+			}
+			return n.Name + "'s friend " + npcName(id) + " is coming over"
+		}
+	}
 	// (2.1.11) a name of someone already with you (Kim "bringing" Marisol, who stood right there as your
 	// companion) brings nobody: it's a new friend under no name instead
 	if f := strings.ToLower(strings.Fields(name + " x")[0]); name != "" {
@@ -585,8 +618,10 @@ func nameFriendWhenSeen(id, first, model, host string) {
 			continue
 		}
 		withNPC(id, func(x *NPC) {
-			x.First = first
-			x.KeepFirst = true
+			if nameFitsSex(first, x.Male) { // (2.2.51) never a name of the other sex
+				x.First = first
+				x.KeepFirst = true
+			}
 			if x.ModelName == "" {
 				x.ModelName = model
 			}
@@ -599,4 +634,51 @@ func nameFriendWhenSeen(id, first, model, host string) {
 		docWrite("friends", host+"'s friend is "+npcName(id)+" (the name "+host+" gave them)")
 		return
 	}
+}
+
+// wantsNewFriend (2.2.49): the player's last words to them ask for someone they haven't met.
+var newFriendRe = regexp.MustCompile(`(?i)\b(never met|haven'?t met|not met|don'?t know|someone (new|else|different)|somebody (new|else)|new (friend|girl|guy|person|people)|another (friend|girl|guy|one|chick|homie|woman|man)|other (friend|girl|guy)|not (him|her|them|that one)|anyone else|somebody i don'?t know)\b`)
+
+func wantsNewFriend(n NPC) bool {
+	said, at := lastPlayerLineTo(firstNonEmpty(n.ID, n.Key))
+	return said != "" && time.Since(at) < 3*time.Minute && newFriendRe.MatchString(said)
+}
+
+// saidNotThem (2.2.49): the player turned that one down by name ("no not Ricky").
+func saidNotThem(n NPC, first string) bool {
+	said, at := lastPlayerLineTo(firstNonEmpty(n.ID, n.Key))
+	if said == "" || first == "" || time.Since(at) > 3*time.Minute {
+		return false
+	}
+	return regexp.MustCompile(`(?i)\bnot\s+` + regexp.QuoteMeta(first) + `\b`).MatchString(said)
+}
+
+// friendByFirst: the person that first name means for them: someone here, or someone they know.
+func friendByFirst(n NPC, s *Snapshot, name string) (NPC, bool) {
+	first := strings.ToLower(strings.Fields(name + " x")[0])
+	same := func(o NPC) bool {
+		return strings.ToLower(strings.Fields(firstNonEmpty(o.First, o.Name) + " x")[0]) == first
+	}
+	if s != nil {
+		for _, q := range s.Peds {
+			if o := npcSnapshot(q.ID); q.ID != n.ID && o.Key != "" && same(o) && s.distToPlayer(q) < 70 {
+				return o, true
+			}
+		}
+	}
+	for _, k := range append(append([]string{}, n.Numbers...), relationKeys(n)...) {
+		if o, ok := personaOrNPC(k); ok && same(o) {
+			return o, true
+		}
+	}
+	return NPC{}, false
+}
+
+// playerHasMet: the player has dealt with them before (talked, knows their name, has their number).
+func playerHasMet(o NPC) bool {
+	if o.Following || o.Guard {
+		return true
+	}
+	r := getRelation(o.Key, "player")
+	return r.Contact || r.Interactions > 0 || r.KnowsName["player"] || knowsNameOf("player", firstNonEmpty(o.ID, o.Key))
 }

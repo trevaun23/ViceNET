@@ -774,6 +774,14 @@ func webV2(mux *http.ServeMux) {
 		}
 		ok(w, nil)
 	})
+	mux.HandleFunc("POST /api/fw/whisper/uninstall", func(w http.ResponseWriter, r *http.Request) { // (2.2.51)
+		n, err := uninstallWhisper()
+		if err != nil {
+			fail(w, 409, err.Error())
+			return
+		}
+		ok(w, map[string]any{"freed_mb": n / 1048576})
+	})
 	mux.HandleFunc("POST /api/fw/whisper/stop", func(w http.ResponseWriter, r *http.Request) {
 		updateConfig(func(c *Config) { c.WhisperAutoStart = false })
 		stopWhisper()

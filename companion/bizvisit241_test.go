@@ -53,7 +53,11 @@ func TestBizPlayerChoice(t *testing.T) {
 		"how about 5 grand instead":              "negotiate",
 		"that's too much, meet me in the middle": "negotiate",
 		"let me think about it":                  "end",
-		"come back tomorrow":                     "end",
+		"alright alright, fine. Lets do it. I agree to $5000": "accept",
+		"yeah sure. here's the keys *gives the keys*":         "accept",
+		"ok, what do you want?":                               "",
+		"no, not interested":                                  "refuse",
+		"come back tomorrow":                                  "end",
 	}
 	for said, want := range cases {
 		if got := bizPlayerChoice(said); got != want {

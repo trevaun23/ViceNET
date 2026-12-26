@@ -185,3 +185,23 @@ func TestClothListKeepsColour(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestActionCallForm(t *testing.T) {
+	sp, a, p := splitAction("I'll call that woman.\n    ACTION: BringFriend(name=\"Tasha\", who=\"a friend of yours\")")
+	if a != "BringFriend" || p["name"] != "Tasha" || p["who"] != "a friend of yours" || strings.Contains(sp, "ACTION") {
+		t.Fatalf("%q %q %v", sp, a, p)
+	}
+}
+
+func TestNewFriendWords(t *testing.T) {
+	for _, y := range []string{"hey call up another friend that Ive never met. Not Tanye", "no not Ricky, Another girl like you", "call someone new"} {
+		if !newFriendRe.MatchString(y) {
+			t.Errorf("%q asks for someone new", y)
+		}
+	}
+	for _, n := range []string{"Debbie, Call up another friend of yours", "call Tanya"} {
+		if n == "call Tanya" && newFriendRe.MatchString(n) {
+			t.Errorf("%q names one", n)
+		}
+	}
+}

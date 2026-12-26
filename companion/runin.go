@@ -28,6 +28,12 @@ func chanceMeetNote(id string) string {
 	if inActive(id) != nil {
 		return ""
 	}
+	// (2.2.52) someone in a job with the player (they gave it, or the player's step is with them) is expecting
+	// them: Dariela, waiting for the filters she'd asked for, was told "nobody planned this... didn't expect them"
+	// and said "Didn't expect to see you here" and "what brings you out here?"
+	if inJobWithPlayer(n.VNID) {
+		return ""
+	}
 	pname, greet := playerName(), "you"
 	if f := strings.Fields(pname); len(f) > 0 {
 		greet = f[0]
@@ -65,4 +71,34 @@ func runInFor(speaker, target string) []string {
 		return []string{s}
 	}
 	return nil
+}
+
+// inJobWithPlayer: a job they gave the player is offered, taken or under way, or ended in the last 3 hours, or a
+// step under way is with them.
+func inJobWithPlayer(vn string) bool {
+	if vn == "" {
+		return false
+	}
+	for _, q := range allQuests() {
+		if q.GiverID != vn {
+			continue
+		}
+		switch q.Status {
+		case QPending, QAccepted, QInProgress:
+			return true
+		case QCompleted, QFailed, QAbandoned:
+			if !q.EndedAt.IsZero() && time.Since(q.EndedAt) < 3*time.Hour {
+				return true
+			}
+		}
+	}
+	if len(doneStepsFor(vn)) > 0 { // (2.2.54) their part is done, the job isn't over
+		return true
+	}
+	for _, st := range liveSteps() {
+		if stepActor(&st.q, &st.o) == vn || pStr(&st.o, "otherId") == vn || stepPerson(st.q, &st.o) == vn {
+			return true
+		}
+	}
+	return false
 }

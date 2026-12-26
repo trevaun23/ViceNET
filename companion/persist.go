@@ -550,6 +550,9 @@ func enrichPersona(key string) {
 		} else if no.First != "" {
 			keep := x.First
 			x.First, x.Middle, x.Last = cleanNamePart(no.First), cleanNamePart(no.Middle), cleanNamePart(no.Last)
+			if !nameFitsSex(x.First, x.Male) && keep != "" { // (2.2.51) never a name of the other sex
+				x.First = keep
+			}
 			if x.KeepFirst && keep != "" {
 				x.First = keep // (2.0.9) the name they were brought in by stays, whatever the model picked
 			}

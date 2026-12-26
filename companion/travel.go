@@ -156,6 +156,9 @@ func fetchOwnCarAndDrive(n NPC, x, y, z float64) {
 		if travelAbort(n, p) { // (2.2.13) became your companion meanwhile: they stay with you
 			return
 		}
+		if threatHolds(n.ID) { // (2.2.50) trouble near you: the game's reactions, not a walk to the car
+			continue
+		}
 		if p.Veh {
 			driveParkWalk(n, x, y, z, "", true)
 			docWrite("travel", n.Name+" got into their car and drives off")

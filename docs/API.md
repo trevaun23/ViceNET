@@ -557,6 +557,51 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.55 added
+
+- `POST /api/fw/workplaces` `{"place":"...","station":"both|exterior|interior"}`: where that place's staff are stationed (only the station changes).
+- `GET /api/fw/employees`: each place has `station`: `{"station", "inside": {x,y,z,interior} | "no_interior": true|false}`.
+- Setting `work_max_height_m` (default 8, 2 to 60): how far above or below the work spot still counts as at work.
+- Plugin: `STAFF <ped> <mode> <armed> <x,y,z> <radius> <station 0|1|2> <floors m> <inside x,y,z | ->` (the last three are optional).
+
+## What 2.2.54 added
+
+- No new endpoints. NPC prompts gain `[YOUR PART IN <GIVER>'S JOB]` notes (a step of theirs that's done) and, for companions, `[<PLAYER>'S JOB]` notes (each job under way: done steps and the current one). Both are always kept when a prompt is trimmed.
+
+## What 2.2.53 added
+
+- `GET /api/fw/npc/{key}/details`: name, nickname, male, dob, age, occupation, and `age_from_dob` (-1 with no date).
+- `POST /api/fw/npc/{key}/details` `{"name","nickname","sex":"male|female","dob":"YYYY-MM-DD","age","occupation","age_from_dob":true}`: any of them. A new date of birth without an age sets the age from it.
+- `POST /api/fw/memory/edit` takes `"importance"` (0 to 1), alone or with `"content"`.
+- `GET /api/fw/npc/{key}/history`: the conversation history lines (`time`, `speaker`, `text`).
+- `POST /api/fw/npc/{key}/history` `{"op":"edit|delete|add","time":"<the line's time>","speaker","text"}`.
+- `POST /api/v1/phone/message` `{"contact":"vn-0001","op":"edit|delete|add","time":"<the message's time>","from":"npc|player","text"}`: written into the thread; nothing is sent and nobody replies.
+
+## What 2.2.52 added
+
+- `world_horn` event text names the car: "<who>, in another car, is leaning on their horn (not <player>)" when it isn't the player's car.
+
+## What 2.2.51 added
+
+- `GET /api/v1/business/visit-log`: business visits planned, their history and what they set in motion (`consequences`).
+- `GET /api/v1/rollback` / `POST /api/v1/rollback {"wipe": true|false}`: an earlier save loaded, and the answer to it.
+- `POST /api/v1/open-folder {"what": "actions"|"triggers"|"saves", "name": "File.yaml"}`: opens it in File Explorer (Windows).
+- `POST /api/fw/memory/edit {"id", "content"}`, `POST /api/fw/diary/edit {"key", "time", "text"|"delete": true}`.
+- `POST /api/fw/whisper/uninstall`: stops local Whisper and deletes its folder.
+- Plugin command `APPRSTOP <tenths of a metre>`: how far from the player someone walking up to them stops. Config `approach_player_stop_m` (default 6.6).
+- Dashboard pages are served at their own paths (`/plugins`, `/npc/<id>/memories`); `#` links are converted.
+
+## What 2.2.50 added
+
+- Plugin command `ACT react <id> <threat>`: ViceNet's holds on them go (event block, calm, keep-task, tasks on foot) so the game's reactions take over. Never a companion.
+- Config: `friends_defend` (default on), `bystanders_react` (default on); `defend_250` records that they were switched on once.
+
+## What 2.2.49 added
+
+- Key events (plugin → ViceNet): `shift`, `ctrl` and `alt` are what Windows reports as held again (as before 2.2.46).
+- ACTION lines may also be written as a call: `ACTION: Name(key="value", ...)`.
+- InviteFriendToHangout: `person` may be a new friend's first name; they're made.
+
 ## What 2.2.48 added
 
 - Plugin command `ROADSIDE <req> <x,y,z>` → `{"t":"roadside","req":..,"ok":..,"x":..,"y":..,"z":..}`: the game's point at the side of the road (GET_POSITION_BY_SIDE_OF_ROAD).

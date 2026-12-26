@@ -186,6 +186,7 @@ type bizPlan struct {
 	Spawned   bool
 	Done      bool
 	Ev        *bizEvent
+	Conseq    string // (2.2.51) the consequence it comes from (police | payback | return), "" = the day's roll
 }
 
 type bizPick struct {
@@ -524,6 +525,9 @@ func bizTick(s *Snapshot) {
 		bizDayRolled = day
 		bizMu.Unlock()
 	}
+	if !pending {
+		bizConsequencePlan(day, now) // (2.2.51) what an earlier visit set in motion comes first
+	}
 	if roll {
 		ws := workplaces()
 		pct := ip.num("story_business_daily_pct")
@@ -653,6 +657,9 @@ func bizLossCap(kind string) float64 {
 // missedBiz: you didn't come (or they couldn't be brought in): how it ended without you, written by the AI to fit,
 // and what it cost (if anything) out of the manager's holdings.
 func missedBiz(p *bizPlan, day, stage string) {
+	if p.Conseq != "" { // (2.2.51) it came while you weren't there: it still happened
+		defer bizConsequenceDone(p.Place, p.Conseq, "came while "+playerName()+" wasn't there")
+	}
 	all, _ := staffAt(p.Place)
 	who := "your people there"
 	mgr, hasMgr := placeManager(p.Place)
@@ -843,6 +850,22 @@ func bizSpotRightHere() (float64, float64, float64, bool) {
 			}
 			if !found {
 				fx, fy, fz, found = sx, sy, sz, true
+			}
+		}
+	}
+	if !found { // (2.2.52) a little further and looser before giving up: "no spot near you was free" had them
+		// pull up 53 m off and take three minutes to start talking
+		for _, r := range []float64{14, 18, 11} {
+			for k := 0; k < 8; k++ {
+				a := back + float64((k+1)/2)*math.Pi/4*float64(1-2*(k%2))
+				cx, cy := P.X+r*math.Cos(a), P.Y+r*math.Sin(a)
+				sx, sy, sz, _, ok := pedSafeSpot(cx, cy, P.Z)
+				if !ok || math.Hypot(sx-cx, sy-cy) > 6 || math.Abs(sz-P.Z) > 3 {
+					continue
+				}
+				if d := math.Hypot(sx-P.X, sy-P.Y); d >= 5 && d <= 22 {
+					return sx, sy, sz, true
+				}
 			}
 		}
 	}
@@ -1110,6 +1133,7 @@ func spawnBizStage(place string, x, y, z float64, pick bizPick, stage string) (*
 	// the line for you, made now: said the moment you're close
 	// (2.1.95) names first: they introduce themselves (Shane Paul went straight into the deal), and the money
 	// stated the right way round (he sounded like he wanted paying, when they'd come to pay)
+	bizFixNames(ev, &pick) // (2.2.51) the plan's made-up names become the real ones of the people who came
 	deal := ""
 	if pick.Deal != "" {
 		deal = " The money: " + pick.Deal + "."
@@ -1213,7 +1237,7 @@ func bizWalkUp(ev *bizEvent, trig string) {
 		if d <= 12 {
 			// (2.2.45) within 12 m they're here: the leader steps up while they start talking, no waiting for the
 			// walk to finish (it could take a minute, or fail)
-			if d > 4 {
+			if d > approachArriveM() { // (2.2.51) they stop further off from you
 				walkTo(ev.Leader, "player")
 			}
 			if ev.Life != nil && !ev.Life.has("Arrived") {
@@ -1222,7 +1246,7 @@ func bizWalkUp(ev *bizEvent, trig string) {
 				ev.Life.wait("")
 			}
 			ev.Life.stage("Initiating Conversation")
-			if d <= 4 {
+			if d <= approachArriveM() {
 				sendCmd("ACT", "face", ev.Leader, noID, "")
 			}
 			for w := 0; w < 25 && !prepReady(ev.Leader) && prepBusyNow(ev.Leader); w++ {
@@ -1425,9 +1449,14 @@ func bizRun(p *bizPlan, ev *bizEvent, day string) {
 	start := time.Now()
 	var farSince time.Time
 	came := false
+	killedNoted, aimHits := false, 0
 	end := func(outcome string, leave bool) {
 		if leave {
 			bizLeave(ev)
+		}
+		if ev.Life != nil { // (2.2.52) over: nothing left to wait for
+			ev.Life.stage("Over")
+			ev.Life.wait("")
 		}
 		bizMu.Lock()
 		p.Done = true
@@ -1446,6 +1475,9 @@ func bizRun(p *bizPlan, ev *bizEvent, day string) {
 		saveStaffLocked()
 		staffMu.Unlock()
 		noticeInfo("", "At "+p.Place, outcome)
+		if p.Conseq != "" { // (2.2.51) the consequence it came from has happened
+			bizConsequenceDone(p.Place, p.Conseq, outcome)
+		}
 		if w := currentWorld(); w != nil && math.Hypot(w.Player.X-p.X, w.Player.Y-p.Y) > 150 {
 			go bizOutcomeText(p, outcome, 0) // (2.2.18) you'd left before it ended: someone there texts how it went
 		}
@@ -1479,6 +1511,41 @@ func bizRun(p *bizPlan, ev *bizEvent, day string) {
 		if d < 40 {
 			came = true
 		}
+		// (2.2.51) one of them killed: payback or the police, whatever else happens
+		if !killedNoted {
+			for _, id := range ev.IDs {
+				if q, ok := s.ped(id); ok && q.Dead {
+					killedNoted = true
+					bizAfterEnding(ev, "killed")
+					break
+				}
+			}
+		}
+		// (2.2.51) a gun pointed at one of them before it turned into a fight: a crew fights, anyone else backs off
+		if !ev.Hostile && s.Player.Armed && s.Player.Aim != "" && s.Player.Aim != noID && indexOf(ev.IDs, s.Player.Aim) >= 0 && (ev.Result == nil || ev.Result.Load() == 0) {
+			aimHits++
+		} else {
+			aimHits = 0
+		}
+		if aimHits >= 2 { // ~2-4 s on them
+			aimHits = 0
+			if bizCrewKinds[ev.Kind] {
+				bizTurnHostile(ev, s, "a gun pulled on "+npcName(s.Player.Aim))
+			} else {
+				ev.Life.stage("Resolved")
+				for _, id := range ev.IDs {
+					addMemory(id, fmt.Sprintf("At %s, %s pulled a gun on us. We got out of there and called the VCPD.", ev.Place, playerName()))
+				}
+				if ev.Result != nil {
+					ev.Result.Store(4)
+				}
+				bizAfterEnding(ev, "threatened")
+				bizLeave(ev)
+				bizLeaving(ev, 25*time.Second)
+				end(capFirst(ev.Group)+": "+playerName()+" pulled a gun on them; they backed off, left and called the VCPD.", false)
+				return
+			}
+		}
 		if alive > 0 {
 			if out := bizCasualtyCheck(ev, s); out != "" { // (2.2.38) interrupted
 				bizLeave(ev)
@@ -1495,16 +1562,20 @@ func bizRun(p *bizPlan, ev *bizEvent, day string) {
 			if farSince.IsZero() {
 				farSince = time.Now()
 			} else if time.Since(farSince) > time.Minute {
-				if came {
-					end(fmt.Sprintf("You left; %s went off after a while.", ev.Group), true)
+				if ev.Result != nil && ev.Result.Load() != 0 {
+					// (2.2.51) decided already (agreed, and sent somewhere for it): not "left early"; it ends as decided below
+				} else if came {
+					bizAfterEnding(ev, "left") // (2.2.51) they'll be back about it
+					end(fmt.Sprintf("You left before it was settled; %s went off after a while and will come back about it.", ev.Group), true)
+					return
 				} else {
 					bizLeave(ev)
 					bizMu.Lock()
 					p.Done = true
 					bizMu.Unlock()
 					missedBiz(p, day, ev.Stage)
+					return
 				}
-				return
 			}
 		default:
 			farSince = time.Time{}
@@ -1524,18 +1595,21 @@ func bizRun(p *bizPlan, ev *bizEvent, day string) {
 			switch ev.Result.Load() {
 			case 3: // (2.2.41) sent off without an answer
 				ev.Life.stage("Resolved")
+				bizAfterEnding(ev, "end") // (2.2.51)
 				bizLeave(ev)
 				bizLeaving(ev, 25*time.Second)
 				end(capFirst(ev.Group)+": "+playerName()+" sent them off without an answer.", false)
 				return
 			case 1:
 				bizLeave(ev)
+				bizAfterEnding(ev, "yes") // (2.2.51)
 				bizLeaving(ev, 25*time.Second)
 				ev.Life.stage("Resolved")
 				end(capFirst(ev.Group)+": "+playerName()+" agreed. "+capFirst(ev.IfYes)+".", false)
 				return
 			case 2:
 				bizLeave(ev)
+				bizAfterEnding(ev, "no") // (2.2.51)
 				bizLeaving(ev, 25*time.Second)
 				ev.Life.stage("Resolved")
 				end(capFirst(ev.Group)+": "+playerName()+" refused. "+capFirst(ev.IfNo)+".", false)
@@ -1754,7 +1828,10 @@ func startBizEvent(place string, x, y, z float64, kind string) (string, error) {
 }
 
 // planBiz: who turns up and why (the AI, fitted to the place).
-func planBiz(place, kind, tod string) (bizPick, error) {
+func planBiz(place, kind, tod string) (bizPick, error) { return planBizSeeded(place, kind, tod, "") }
+
+// planBizSeeded (2.2.51): seed = why this visit happens (a consequence of an earlier one), "" = a new idea.
+func planBizSeeded(place, kind, tod, seed string) (bizPick, error) {
 	all, _ := staffAt(place)
 	if len(all) == 0 {
 		return bizPick{}, fmt.Errorf("nobody works at %s", place)
@@ -1812,6 +1889,15 @@ func planBiz(place, kind, tod string) (bizPick, error) {
 	} else {
 		histText += "(none yet)"
 	}
+	if cl := bizConsequenceLines(place); len(cl) > 0 { // (2.2.51) what earlier visits here set in motion
+		histText += "\n\nWhat earlier visits at " + place + " set in motion:\n" + strings.Join(cl, "\n")
+	}
+	if al := bizAreaLines(place); len(al) > 0 { // (2.2.51) what's been happening around the place
+		histText += "\n\nAround " + place + " lately (within a few blocks):\n" + strings.Join(al, "\n")
+	}
+	if seed != "" {
+		histText += "\n\nTHIS VISIT HAPPENS BECAUSE OF THAT: " + seed + ". The group, the purpose and the opener follow from it plainly (they say why they're here)."
+	}
 	if len(elseLines) > 0 {
 		histText += "\n\nAt " + playerName() + "'s OTHER places (different businesses at different addresses; none of this happened at " + place + "):\n" + strings.Join(elseLines, "\n")
 	}
@@ -1856,7 +1942,8 @@ Time: %s. Pick ONE believable thing that happens now: a small group turns up the
 Fit it to what the place really is and to the people there: their roles, what they're paid (underpaid staff, a manager on big money, a partner's cut, how long they've been there), how much money the place has. Someone who heard what one of them gets paid, a worker's angry relative, a recruiter poaching the best one, someone who wants that job: all fair, when it fits.
 It must be a COMPLETELY different idea from every visit above: different people, a different reason, a different opener. Never the same kind of group with the same kind of ask again. It can follow from what happened before AT THIS PLACE (a consequence of a fight, a deal or a no; someone sent by people from an earlier visit here; the inspector who got paid off back for more), or be something new. Every place is a separate business at its own address: a deal, a permit, a fight or a problem at one of his other places belongs to THAT place, never to this one. Only link this visit to something at another place when these visitors would really know about it AND have a good reason to come HERE, to a different address, about it (e.g. the same gang wants payback from the owner wherever they can find him); then the purpose and the opener must say plainly that it happened at that other place, by name. When in doubt, keep it about this place only. Only things that really happened above; don't make up earlier visits.
 Kinds (use one of these): %s.
-Answer only JSON: {"kind":"...","group":"who they are, short (e.g. 'three men from a rival crew')","count":2-4,"purpose":"why they came, specific, one sentence","talk_to":"player or employee","mood":"friendly | businesslike | tense | threatening","opener":"the first thing their leader says when they walk up, in their own voice, one or two sentences: they introduce themselves first (who they are, who they're with), then get to it","deal":"the money, if there is any, said plainly from %s's side: who pays whom, how much, for what (e.g. 'they pay %s $4,000 to film there' or '%s pays them $500 a week'), or 'none'","if_yes":"what happens if he agrees, plainly (e.g. 'he pays $500 and they leave the place alone this week')","if_no":"what they do right then if he refuses or tells them off (e.g. 'they beat him down and smash the front window', 'they leave and file the violation')","if_no_do":"attack | leave_angry | leave (a crew shaking him down attacks; officials and business people leave)","amount":0,"payer":"player | them | none","outcomes":[{"id":"accept","label":"what he does, short","description":"what happens then, plainly","money":"the money that moves, or ''","relationship":"how they see him after","business":"what it means for the place","follow_up":"what comes of it later, or ''"},{"id":"refuse",...},{"id":"negotiate",...only if haggling makes sense},{"id":"end","description":"what they do if he sends them off without an answer"}]}
+Never give the visitors names or say whether they're men or women anywhere in your answer ("two adjusters", "a crew of three", "their leader"): the people who come are made after this, with their own names. Other people they mention (a boss, a contact) may have names.
+Answer only JSON: {"kind":"...","group":"who they are, short (e.g. 'three people from a rival crew')","count":2-4,"purpose":"why they came, specific, one sentence","talk_to":"player or employee","mood":"friendly | businesslike | tense | threatening","opener":"the first thing their leader says when they walk up, in their own voice, one or two sentences: they introduce themselves first (who they're with: NO personal names, ViceNet names the people who come; say 'I'm with Metro Insurance', never 'I'm Carla'), then get to it","deal":"the money, if there is any, said plainly from %s's side: who pays whom, how much, for what (e.g. 'they pay %s $4,000 to film there' or '%s pays them $500 a week'), or 'none'","if_yes":"what happens if he agrees, plainly (e.g. 'he pays $500 and they leave the place alone this week')","if_no":"what they do right then if he refuses or tells them off (e.g. 'they beat him down and smash the front window', 'they leave and file the violation')","if_no_do":"attack | leave_angry | leave (a crew shaking him down attacks; officials and business people leave)","amount":0,"payer":"player | them | none","outcomes":[{"id":"accept","label":"what he does, short","description":"what happens then, plainly","money":"the money that moves, or ''","relationship":"how they see him after","business":"what it means for the place","follow_up":"what comes of it later, or ''"},{"id":"refuse",...},{"id":"negotiate",...only if haggling makes sense},{"id":"end","description":"what they do if he sends them off without an answer"}]}
 "outcomes": 2 to 4 of accept, refuse, negotiate, end, only the ones that mean something for this visit; accept and refuse must match if_yes and if_no.
 Make it more than a yes or a no: at least one of accept or refuse (both when it fits) has a "follow_up" that is a real next job for %s, a few sentences: going somewhere in Vice City, meeting someone (their boss, a buyer, a contact, a witness, a rival), picking something up or dropping it off, being somewhere at a time (e.g. accept: "meet their boss Rafi at the marina tonight to shake on it and hand over the first envelope"; refuse: "they say their boss will want to hear it himself: he's waiting at a bar in Little Haiti"). Real kinds of places, people with a reason to be there; no robberies, shootouts or ambushes as the job itself. follow_up is '' for an outcome that's simply over.`,
 		playerName(), place, holds, strings.Join(staffLines, "\n"), playerName(), histText, tod, lean, nemNote, strings.Join(kinds, ", "), playerName(), playerName(), playerName(), playerName())

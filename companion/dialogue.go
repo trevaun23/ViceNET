@@ -1136,7 +1136,7 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 	// (2.1.85) the same for anyone else standing right there (one companion to another about a third who's right
 	// beside them): asked once more, then not said
 	if !combat && s != nil {
-		present := presentNames(s, []string{speaker, target})
+		present := presentNames(s, append([]string{speaker, target}, crewmatesOf(speaker)...))
 		if who := aboutPresentThird(speech, present); who != "" {
 			msgs := dialogueMessages(n, data)
 			msgs = append(msgs, Msg{Role: "assistant", Content: speech}, Msg{Role: "user", Content: who + " is RIGHT HERE and hears every word. That line talks about " + who + " as if they weren't there. Say it TO " + who + " (\"you\"), or say something else (same format), or answer NOTHING."})
@@ -1209,8 +1209,16 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 		speech = dialectPass(n, speaker, speech, tone)
 	}
 	speech = varyOpener(n, tameSpanish(n, tameFillers(n, speech)))
-	speech = stripSpokenNumber(n, speech, action)                 // (2.0.61) numbers only through the contact actions
-	speech = naturalizeUnknownReferences(speaker, target, speech) // (2.1.94) no names of people they don't know; (2.2.35) aware of who it's said to
+	speech = stripSpokenNumber(n, speech, action) // (2.0.61) numbers only through the contact actions
+	// (2.2.49) the name they give a friend they're calling (BringFriend / InviteFriendToHangout) is theirs to say:
+	// Debbie's "I'll call Tasha" came out as "I'll call that woman" (someone else in the game is called Tasha)
+	keepName := ""
+	if strings.EqualFold(action, "BringFriend") || strings.EqualFold(action, "InviteFriendToHangout") {
+		if f := strings.Fields(firstNonEmpty(params["name"], params["person"])); len(f) > 0 {
+			keepName = f[0]
+		}
+	}
+	speech = naturalizeKeeping(speaker, target, speech, keepName) // (2.1.94) no names of people they don't know; (2.2.35) aware of who it's said to
 	custNoteLine(speaker)                                         // (2.2.14) a walk-in customer's talk is still going
 	noteIntroExchange(speaker, target, speech)                    // (2.2.35) introductions between people who do not know each other
 	written := speech                                             // with every beat still in it
@@ -2275,6 +2283,7 @@ func promptExtras(n NPC, speaker, target string) []string {
 	out = append(out, gameMoodNote(speaker)...) // (2.1.95)
 	out = append(out, aftershockNote(speaker)...)
 	out = append(out, bizVisitorNote(speaker)...) // (2.1.95) a business visitor knows why they're here
+	out = append(out, playerJobsNote(n)...)       // (2.2.54) the jobs the player is on, for the people with them
 	out = append(out, questPersonNote(n)...)      // (2.2.6) a quest they're part of (giver, someone to convince...)
 	out = append(out, hangoutNote(n)...)          // (2.2.41) an outing they're on, or a plan they suggested
 	out = append(out, assistAskNote(n)...)        // (2.2.38) their ask for help, waiting on the answer
