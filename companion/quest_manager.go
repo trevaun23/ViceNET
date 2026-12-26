@@ -743,6 +743,7 @@ func questTick() {
 	if dirty {
 		saveQuestsLocked()
 	}
+	questPeersLocked()
 	questMu.Unlock()
 	for _, d := range dones {
 		go questStepDone(d.q, d.o, d.escorted)

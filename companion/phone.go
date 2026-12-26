@@ -249,6 +249,7 @@ func playerTexts(idOrVN, text, source string, noReply bool) error {
 	}
 	appendMsg(n.Key, PhoneMsg{From: "player", Text: text, Time: time.Now(), GameTime: gameClock(), Read: true, Source: source})
 	notePlayerSaid(n.Key, text)       // (2.0.16)
+	notePlayerLineTo(n.Key, text)     // (2.2.46) what you last said to them, texts too (a hangout's CancelHangout checks it)
 	go questTexted(n.Key, text, true) // (2.2.6)
 	go hangoutHeardKey(n.Key, text)   // (2.2.41) yes to a plan they texted, or "you pick, I'll say yes"
 	addMemory(n.Key, fmt.Sprintf("%s texted you: %q", playerName(), text))

@@ -1319,19 +1319,19 @@ func render() string {
 		if len(typed) == 0 && !typing {
 			f.text(bx+0.012+textW(label, txtSz), by+0.013, txtSz, colDim, 0, "Backspace: back to typing")
 		} else {
-			// (2.2.45) the selection highlighted, the cursor where it is (not always at the end)
+			// (2.2.46) one string, the cursor and the selection inside it: the game's font is proportional and its
+			// width can't be measured from here, so a cursor or highlight drawn by an estimated width sat off the
+			// letters. Inline it always lines up: "|" where the cursor is, the selection in [brackets] (as on the phone).
 			before, selTxt, after, _ := editView(typed, &mainEdit, 70)
-			tx := bx + 0.012 + textW(label, txtSz)
-			f.text(tx, by+0.013, txtSz, colText, 0, "\x02"+before) // \x02: drawn as typed (asterisks too)
-			tx += textW(before, txtSz)
-			if selTxt != "" {
-				f.rect(tx, by+0.008, textW(selTxt, txtSz), bh-0.016, 0x3D6FD6CC)
-				f.text(tx, by+0.013, txtSz, 0xFFFFFFFF, 0, "\x02"+selTxt)
-				tx += textW(selTxt, txtSz)
-			} else if typing && now.UnixMilli()/500%2 == 1 {
-				f.rect(tx, by+0.008, 0.0012, bh-0.016, colText) // the cursor
+			mid := ""
+			switch {
+			case selTxt != "":
+				mid = "[" + selTxt + "]"
+			case typing:
+				mid = "|"
 			}
-			f.text(tx, by+0.013, txtSz, colText, 0, "\x02"+after)
+			tx := bx + 0.012 + textW(label, txtSz)
+			f.text(tx, by+0.013, txtSz, colText, 0, "\x02"+before+mid+after) // \x02: drawn as typed (asterisks too)
 		}
 
 		// (2.0.0) the people strip under the text box

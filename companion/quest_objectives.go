@@ -147,6 +147,9 @@ func init() {
 				return objResult{Failed: true, Reason: n.Name + " died"}
 			}
 			d := math.Hypot(s.Player.X-p.X, s.Player.Y-p.Y)
+			if q.Hangout != nil && (d <= 15 || (n.Following && d <= 60)) { // (2.2.46) on an outing: with you already
+				return objResult{Done: true}
+			}
 			if d <= pNum(o, "radius", 6) {
 				return objResult{Done: true}
 			}

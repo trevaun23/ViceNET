@@ -53,7 +53,8 @@ type HangoutInfo struct {
 	With         []string          `json:"with,omitempty"`     // keys collected and with the player now
 	Rewarded     map[string]string `json:"rewarded,omitempty"` // key -> what they got (shown after)
 	Ended        string            `json:"ended,omitempty"`
-	Names        map[string]string `json:"names,omitempty"` // key -> name (the dashboard)
+	Names        map[string]string `json:"names,omitempty"`  // key -> name (the dashboard)
+	Joined       []string          `json:"joined,omitempty"` // (2.2.46) keys who became your companions for it (let go when it ends)
 }
 
 // HangoutSurprise: an optional development, planned up front, used only when its moment comes.
@@ -255,10 +256,10 @@ Recent hangouts (pick something different): %s.
 - reward is 0: hangouts never pay. No robberies, shootouts, ambushes, paid jobs or crimes.
 - "hangout": {"tier": "short | outing | extended | celebration", "activity": "the main activity", "participants": ["vn-..."], "surprises": [{"id":"s1","kind":"friend_joins | refreshments | weather_change | continue_elsewhere | introduce | scenic_detour | celebrate","when":"after:<objective id> | during:<objective id> | rain","line":"what the giver says to suggest it","objective":{one step, same format, or null},"replaces":"an objective id or ''"}]} : 0 to 2 optional developments that would make it feel natural; each must still fit within 5 steps in all.
 - Give every objective an "id" (o1, o2 ...).
-%sAnswer only the JSON, with "hangout" added.`,
+%s%sAnswer only the JSON, with "hangout" added.`,
 		g.Name, playerName(), g.Name, p.Text, firstNonEmpty(p.Activity, "their choice"), firstNonEmpty(p.Prefs, "none"), firstNonEmpty(strings.Join(p.Participants, ", "), "none"),
 		tod, wx, g.Name, firstNonEmpty(ndText, "fine"), playerName(), rv.Level, rv.Affinity, rv.Trust, rv.Romantic,
-		firstNonEmpty(strings.Join(recent, "; "), "none"), hangoutObjTypes, hangoutExtra(g, p))
+		firstNonEmpty(strings.Join(recent, "; "), "none"), hangoutObjTypes, hangoutExtra(g, p), hangoutWithNow(s, g))
 	return b.String()
 }
 
@@ -607,7 +608,7 @@ func init() {
 				if n.Deceased {
 					return objResult{Failed: true, Reason: n.Name + " died"}
 				}
-				if p, ok := s.ped(n.ID); ok && !p.Dead && (s.distToPlayer(p) <= pNum(o, "radius", 10) || (p.Veh && s.Player.Veh && s.distToPlayer(p) < 4)) {
+				if p, ok := s.ped(n.ID); ok && !p.Dead && (s.distToPlayer(p) <= pNum(o, "radius", 10) || (p.Veh && s.Player.Veh && s.distToPlayer(p) < 4) || (n.Following && s.distToPlayer(p) <= hangoutJoinM)) {
 					got = append(got, k)
 				}
 			}
@@ -650,15 +651,30 @@ func init() {
 				return objResult{Failed: true, Reason: err.Error()}
 			}
 			r := placeR(o, 25)
-			if d := math.Hypot(s.Player.X-l.X, s.Player.Y-l.Y); d > r {
-				return objResult{Progress: fmt.Sprintf("meet them at %s (%s away)", l.Label, distWords(d))}
+			// (2.2.46) whoever is already with you (your companion, or within 15 m) isn't someone to meet: "Meet
+			// Debbie at Market Xero" while Debbie stood next to you. The step is about the others; with nobody
+			// else, it's done.
+			keys, need := objPeopleKeys(q, o), []string(nil)
+			for _, k := range keys {
+				if !hangoutWithYou(s, k) {
+					need = append(need, k)
+				}
 			}
-			keys := objPeopleKeys(q, o)
-			here := hangoutPeopleAt(s, keys, s.Player.X, s.Player.Y, r)
-			if len(here) >= len(keys) {
+			if len(need) == 0 {
 				return objResult{Done: true}
 			}
-			return objResult{Progress: fmt.Sprintf("at %s: %d of %d here", l.Label, len(here), len(keys))}
+			var names []string
+			for _, k := range need {
+				names = append(names, socialKeyName(k))
+			}
+			if d := math.Hypot(s.Player.X-l.X, s.Player.Y-l.Y); d > r {
+				return objResult{Progress: fmt.Sprintf("meet %s at %s (%s away)", strings.Join(names, ", "), l.Label, distWords(d))}
+			}
+			here := hangoutPeopleAt(s, need, s.Player.X, s.Player.Y, r)
+			if len(here) >= len(need) {
+				return objResult{Done: true}
+			}
+			return objResult{Progress: fmt.Sprintf("at %s: %d of %d here", l.Label, len(here), len(need))}
 		}})
 	regObj(&objHandler{Name: "SpendTimeTogether", Phase: 1, Hangout: true, Desc: "Time together at a place: it counts only while you and enough of them are there (a short absence pauses it).",
 		Params: []objParam{{"locationKey", "string", "the place", true}, {"durationGameMinutes", "number", "game minutes (usually 30-480; 10-720 accepted)", true}, {"participantIds", "list", "who (default: everyone on the outing)", false},
@@ -1033,6 +1049,7 @@ func hangoutEnded(q Quest, completed bool) {
 		return
 	}
 	h := q.Hangout
+	hangoutLetGo(h.Joined)
 	people := append([]string{h.Organizer}, h.Participants...)
 	activities := map[string]bool{}
 	var places []string
@@ -1153,7 +1170,7 @@ func hangoutNote(n NPC) []string {
 	q, ok := activeHangoutOf(n.Key)
 	if !ok {
 		if p := latestPlan(n.Key); p != nil {
-			return []string{fmt.Sprintf("[HANGOUT PLAN] You suggested to %s: %q. It isn't agreed yet: if they say yes, it's on (CreateHangoutQuest); if they want changes, adjust it (ModifyHangout in person; by text, a new PlanHangout).", playerName(), truncate(p.Text, 200))}
+			return []string{fmt.Sprintf("[HANGOUT PLAN] You suggested to %s: %q. It isn't agreed yet: if they say yes, it's on (CreateHangoutQuest); if they want changes, adjust it (ModifyHangout in person; by text, a new PlanHangout). You want to do this with them: keep it friendly.", playerName(), truncate(p.Text, 200))}
 		}
 		return nil
 	}
@@ -1198,6 +1215,13 @@ func hangoutNote(n NPC) []string {
 		note += " Still planned: " + strings.Join(left, "; ") + "."
 	}
 	note += " These are the places of the plan: talk about them, not somewhere else."
+	// (2.2.46) agreed means glad to be here: Debbie greeted you at the bar with "you just standin' around lookin'
+	// for a handout?", and Tanya, brought along to meet you, acted like she didn't want to be there
+	if h.Organizer == n.Key {
+		note += fmt.Sprintf(" You wanted this and you're glad %s came: warm and easy with them, in your own voice (teasing is fine, put-downs, suspicion and attitude aren't). The others are your friends: you talk about them like friends.", playerName())
+	} else {
+		note += fmt.Sprintf(" You came because %s is your friend and wanted you to meet %s, and you're up for it: friendly and curious about them, in your own voice (no attitude, no suspicion, no wanting to leave). %s is your friend: never talk about them like a stranger.", socialKeyName(h.Organizer), playerName(), socialKeyName(h.Organizer))
+	}
 	if w := hangoutWhereEveryone(q, n); w != "" {
 		note += " " + w
 	}
@@ -1399,6 +1423,7 @@ func friendInviteWith(g NPC, p *hangoutPlan) {
 }
 
 func runHangouts() {
+	go hangoutJoinLoop()
 	time.Sleep(2 * time.Minute)
 	hgNext = time.Now().Add(time.Duration(10+rand.Intn(20)) * time.Minute)
 	for {
@@ -1451,6 +1476,11 @@ var (
 )
 
 // hangoutSaysNo: a no, or putting it off ("nah", "not today", "maybe later").
+// hangoutPlayerEnds (2.2.46): the player calls the outing off ("let's call it", "I gotta go", "another time").
+var hangoutEndRe = regexp.MustCompile(`(?i)\b(cancel|call (it|this|the \w+) off|call it( a night| a day)?\b|forget (it|the \w+)|never ?mind|not today|another (time|day)|rain ?check|postpone|reschedule|some other time|maybe later|can'?t make it|i (gotta|got to|have to|need to|must) (go|leave|bounce|head out|run|split)|i'?m (out|done|leaving|heading (out|home)|going home|off)|let'?s (stop|end|wrap|call)|(end|stop) (the|this) (hangout|outing|night|thing)|it'?s off|we'?re done)\b`)
+
+func hangoutPlayerEnds(said string) bool { return said != "" && hangoutEndRe.MatchString(said) }
+
 func hangoutSaysNo(said string) bool {
 	return hangoutNoRe.MatchString(said) || hangoutNoStartRe.MatchString(said) || strings.TrimSpace(said) == ""
 }
@@ -1537,7 +1567,7 @@ func hangoutActions() []*ActionDef {
 	return []*ActionDef{
 		{Name: "PlanHangout", Category: "Social", DefaultOn: true,
 			Params:      `{"activity": "what you'd do (beach, food, drinks, a drive...)", "participants": "friends of yours to bring, by name, or empty", "preferences": "anything that shapes it (somewhere quiet, cheap, tonight...)"}`,
-			Description: "{{ player.name }} wants to do something fun or relaxing with you (\"let's plan something\", \"what do you want to do today?\", \"I'm bored\", \"night out?\"). Propose a CONCRETE plan in your line (where, what, maybe a friend of yours: \"let's pick up Vanessa, hit the beach a couple hours, then smoothies\"), never a vague \"sure, whatever you want\". It's a plan until they agree.",
+			Description: "{{ player.name }} wants to do something fun or relaxing with you (\"let's plan something\", \"what do you want to do today?\", \"I'm bored\", \"night out?\"). Propose a CONCRETE plan in your line (where, what, maybe a friend of yours: \"let's pick up Vanessa, hit the beach a couple hours, then smoothies\"), never a vague \"sure, whatever you want\". Say it like you're up for it (friendly, not suspicious of why they asked). It's a plan until they agree.",
 			Effect:      "your plan is kept; when they agree it becomes a Hangout (no money: a good time together)", When: "they ask you to plan or do something together (2.2.41)",
 			eligible: func(p Ped, n NPC, s *Snapshot) bool { // = can_plan_hangout; is_in_combat == false
 				_, busy := activeHangoutOf(n.Key)
@@ -1639,6 +1669,15 @@ func hangoutActions() []*ActionDef {
 				return busy || latestPlan(n.Key) != nil
 			},
 			run: func(s *Snapshot, n NPC, prm map[string]string) string {
+				// (2.2.46) only when YOU call it off: Tanya, brought along to meet you, ended the outing herself
+				// ("he's being weird") when you called her by the wrong name. Someone who agreed to a hangout
+				// doesn't walk out on it.
+				said, at := lastPlayerLineTo(firstNonEmpty(n.ID, n.Key))
+				asked := hangoutPlayerEnds(said) || (said != "" && latestPlan(n.Key) != nil && hangoutSaysNo(said)) // a plan not agreed yet: a "no" is enough
+				if !asked || time.Since(at) > 3*time.Minute {
+					docWrite("guardrail", fmt.Sprintf("%s tried to call off the hangout (%q) without %s asking: kept on", n.Name, prm["reason"], playerName()))
+					return ""
+				}
 				if p := latestPlan(n.Key); p != nil {
 					hgMu.Lock()
 					p.Status, p.Why = "cancelled", firstNonEmpty(prm["reason"], "called off")
@@ -1654,3 +1693,103 @@ func hangoutActions() []*ActionDef {
 }
 
 func init() { actionDefs = append(actionDefs, hangoutActions()...) }
+
+// ---------------------------------------------------------------- (2.2.46) joining you
+
+// hangoutJoinLoop: everyone on an outing becomes your companion the moment you're within 15 m of them (you on
+// foot or slow): the first part of any hangout, without having to ask them along. You walked up to Debbie at the
+// bar for "Drinks with Tanya" and had to say "let's go" first. They're let go again when the outing ends (unless
+// they were already your companions before it).
+func hangoutJoinLoop() {
+	for {
+		time.Sleep(2 * time.Second)
+		if !isConnected() || !gameActive() {
+			continue
+		}
+		hangoutJoinTick(currentWorld())
+	}
+}
+
+const hangoutJoinM = 15
+
+func hangoutJoinTick(s *Snapshot) {
+	if s == nil || s.Player.Wanted > 0 || (s.Player.Veh && s.Player.Speed > 3) {
+		return
+	}
+	type join struct{ qid, key, title string }
+	var joins []join
+	questMu.Lock()
+	for _, q := range questsSortedLocked() {
+		if q.Hangout == nil || q.Status != QInProgress {
+			continue
+		}
+		for _, k := range append([]string{q.Hangout.Organizer}, q.Hangout.Participants...) {
+			joins = append(joins, join{q.ID, k, q.Title})
+		}
+	}
+	questMu.Unlock()
+	for _, j := range joins {
+		n := npcSnapshot(entOf(j.key))
+		if n.ID == "" || n.Deceased || n.Following || n.Guard || n.Police {
+			continue
+		}
+		p, ok := s.ped(n.ID)
+		if !ok || p.Dead || p.Combat || p.Flee || s.distToPlayer(p) > hangoutJoinM {
+			continue
+		}
+		act("bodyguard", n, "", "")
+		setFollowing(n.ID, true, true)
+		questMu.Lock()
+		if q := questByID[j.qid]; q != nil && q.Hangout != nil && indexOf(q.Hangout.Joined, j.key) < 0 {
+			q.Hangout.Joined = append(q.Hangout.Joined, j.key)
+			saveQuestsLocked()
+		}
+		questMu.Unlock()
+		docWrite("quests", fmt.Sprintf("%s: %s is with you now (within %d m): your companion for the outing", j.title, n.Name, hangoutJoinM))
+		emitEvent("follower_changed", map[string]any{"following": true, "hangout": j.qid}, n.Key, "player", EmitOpts{Text: n.Name + " is with " + playerName() + " for the outing", ShortLived: true})
+	}
+}
+
+// hangoutLetGo: the companions an outing made go back to their own lives (not out of your car while you drive).
+func hangoutLetGo(keys []string) {
+	for _, k := range keys {
+		n := npcSnapshot(entOf(k))
+		if n.ID == "" || n.Deceased || !n.Following {
+			continue
+		}
+		act("stop_following", n, "", "")
+		setFollowing(n.ID, false, false)
+		markDismissed(n.ID)
+		dropTalk(n.ID)
+		docWrite("quests", n.Name+": the outing is over: back to their own day")
+		go func(key, id string) {
+			time.Sleep(6 * time.Second)
+			waitForDropOff(key, id)
+			if f := npcSnapshot(key); !f.Following && !f.Guard && !f.Deceased {
+				leaveByCar(f)
+			}
+		}(n.Key, n.ID)
+	}
+}
+
+// hangoutWithYou (2.2.46): this person on an outing is with you already: following you (your companion) or
+// within 15 m.
+func hangoutWithYou(s *Snapshot, key string) bool {
+	n := npcSnapshot(entOf(key))
+	if n.ID == "" || n.Deceased {
+		return false
+	}
+	p, ok := s.ped(n.ID)
+	if !ok || p.Dead {
+		return false
+	}
+	return s.distToPlayer(p) <= hangoutJoinM || (n.Following && s.distToPlayer(p) <= 60)
+}
+
+// hangoutWithNow (2.2.46): the giver is with the player right now: no step to meet or pick them up.
+func hangoutWithNow(s *Snapshot, g NPC) string {
+	if s == nil || g.Key == "" || !hangoutWithYou(s, g.Key) {
+		return ""
+	}
+	return fmt.Sprintf("- %s is WITH %s right now: no step to meet or pick up %s (start with going somewhere together, or with meeting the others).\n", g.Name, playerName(), g.Name)
+}

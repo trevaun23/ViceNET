@@ -557,6 +557,13 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.46 added
+
+- Key events (plugin → ViceNet): `shift`, `ctrl` and `alt` are now the state the plugin's keyboard handler saw with that key.
+- `HangoutInfo.joined`: keys of the people who became companions for the outing (let go when it ends).
+- `follower_changed` with `hangout`: someone joined you for an outing (within 15 m).
+- Snapshot: `Player.Combat` is false when the game's flag has been on for 6 s with nobody fighting near the player.
+
 ## What 2.2.45 added
 
 - `infight_stopped` (plugin → ViceNet) can carry `"ex": true`: someone let go in the last 3 minutes was put in a fight with the player by the game and was stopped.

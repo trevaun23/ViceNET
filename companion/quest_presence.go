@@ -270,6 +270,9 @@ func bringToStep(s *Snapshot, q Quest, o *QuestObjective, l *QuestLocation, who 
 		p, _ := s.ped(id)
 		d := math.Hypot(p.X-l.X, p.Y-l.Y)
 		if d <= 25 {
+			if hangoutWithHost(s, q, n, p, k) { // (2.2.46) on an outing: with the friend who brought them
+				return
+			}
 			questIdle(&q, o, n, p) // (2.2.14) waiting there doing something, not standing like a post
 			return
 		}
@@ -650,4 +653,51 @@ func runQuestGreet() {
 			docWrite("quests", fmt.Sprintf("%s: %s calls out to you (%s)", q.Title, n.Name, what))
 		}
 	}
+}
+
+// hangoutWithHost (2.2.46): a friend on an outing waits next to the one who organised it, not on their own across
+// the place: Tanya stood far off from Debbie at the bar and seemed not to want to be there. Walked over (stopping
+// at 2 m) when more than 5 m apart, then they turn to each other. true = handled.
+var (
+	hostWalkAt = map[string]time.Time{} // (presMu)
+	hostFaced  = map[string]bool{}      // (presMu)
+)
+
+func hangoutWithHost(s *Snapshot, q Quest, n NPC, p Ped, k string) bool {
+	if q.Hangout == nil || n.Key == q.Hangout.Organizer || p.Conv || pedSpeakingNow(p.ID) {
+		return false
+	}
+	host := npcSnapshot(entOf(q.Hangout.Organizer))
+	hp, ok := s.ped(host.ID)
+	if host.ID == "" || !ok || hp.Dead || hp.Veh || host.Following {
+		return false
+	}
+	d := math.Hypot(p.X-hp.X, p.Y-hp.Y)
+	if d > 40 {
+		return false
+	}
+	presMu.Lock()
+	last := hostWalkAt[k]
+	due := time.Since(last) > 12*time.Second
+	if due {
+		hostWalkAt[k] = time.Now()
+	}
+	presMu.Unlock()
+	if !due {
+		return true
+	}
+	presMu.Lock()
+	faced := hostFaced[k]
+	hostFaced[k] = d <= 5
+	presMu.Unlock()
+	if d > 5 {
+		sendCmd("ACT", "approach", p.ID, hp.ID, "")
+		docWrite("quests", fmt.Sprintf("%s: %s walks over to %s (%.0f m) to wait together", q.Title, n.Name, host.Name, d))
+		return true
+	}
+	if !faced {
+		sendCmd("ACT", "face", p.ID, hp.ID, "")
+		sendCmd("ACT", "face", hp.ID, p.ID, "")
+	}
+	return true
 }

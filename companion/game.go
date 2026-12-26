@@ -100,6 +100,7 @@ type Player struct {
 	Shooting bool     `json:"shooting"`
 	Sil      bool     `json:"sil,omitempty"` // (2.1.91) the gun in hand is silenced
 	Combat   bool     `json:"combat"`
+	CombatGM bool     `json:"-"` // (2.2.46) the game's own flag, when Combat was cleared as stale
 	Interior int64    `json:"interior"`
 	Cov      *int     `json:"cov"` // (2.1.57) something overhead: 1 covered, 0 out in the open
 	Male     bool     `json:"male"`
@@ -587,6 +588,7 @@ func handleGameLine(line []byte) {
 				s.Peds[i].Cash = pocketCash(s.Peds[i].ID) // (2.0.34) the game's own ped money can't be read
 			}
 		}
+		staleCombatFilter(&s) // (2.2.46) the game's combat flag left on after a fight: not a fight
 		worldMu.Lock()
 		prev := world
 		if s.GT == nil || *s.GT < 0 || prev == nil || prev.GT == nil || *prev.GT != *s.GT || lastGTMove.IsZero() {
