@@ -1,6 +1,6 @@
 @echo off
 rem =================================================================================================
-rem  ViceNet 2.2.52 - uninstaller
+rem  ViceNet 2.2.53 - uninstaller
 rem
 rem  Takes ViceNet out of a VIctory-based build with VISE (larp, Ignition, Vodka, ...):
 rem    plugins\ViceNet.asi                      the in-game part

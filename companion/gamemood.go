@@ -364,7 +364,8 @@ func gameMoodTick() {
 			if now.Sub(st.vcAt) > carHitFresh {
 				st.vcAt, st.vcWhy, st.vcPerson, st.vcSmall = now, "", false, false
 			}
-		} else if p.HP > 0 && st.lastHP > 0 && p.HP < st.lastHP-5 && !p.Wrp {
+		} else if p.HP > 0 && st.lastHP > 0 && p.HP < st.lastHP-5 && !p.Wrp && !justArrived(p.ID) && hurtHasCause(s, p) {
+			// (2.2.52) only with a cause the game shows: health going down with nobody near isn't a punch
 			// (2.1.96) the first hit on someone who wasn't hurt already and isn't fighting you: a line right away
 			wasHurt := st.mood == "hurt" || st.mood == "in pain" || now.Sub(st.hurtAt) < 20*time.Second
 			freshHurt = !wasHurt && !(p.Combat && p.Tgt == "player")

@@ -1,5 +1,17 @@
 # ViceNet changelog
 
+## 2.2.53
+
+**Nobody complains about a punch you never threw.** Near a gang spot, men who'd just come into range lost some health with nobody near them (the game sets a ped's health as it spawns, or something out of sight hurt them). ViceNet read any drop in health as being hit, and its fallback was "a punch or a blow", so they cried out about their jaw, asked who hit them and squared up to you from out of sight. Now a hit needs something the game actually shows: you damaged them, a car, a shot just now, a stun or knock-down, or someone right beside them fighting. Health lost in someone's first 10 seconds in range never counts. This covers both the "hurt out of nowhere" cry and the "someone hit you" fight start.
+
+**Edit an NPC's details on the dashboard.** An NPC's page has a new **Edit Details** tab for their full name, nickname, sex, date of birth, age and occupation. When the age doesn't fit the date of birth it says so, and one button sets the age from the date. Dates of birth and ages could disagree in two ways: the bio's date and the record's could differ, and the age wasn't recalculated from the date. Now there's one date of birth, and the age follows it whenever a bio is written and when the game starts.
+
+**Memory importance.** On the Memories & Thoughts tab, each memory has an **importance** link next to edit and delete. Set it from 0 to 100; higher is recalled more often.
+
+**Edit the conversation history.** A new **Conversation** tab lists the lines an NPC remembers saying and hearing, which is what goes into their prompt as the recent conversation. Edit, delete or add a line when the AI went off track, so they stop building on it.
+
+**Edit texts.** On the Phone page and on an NPC's new **Texts** tab, each text has edit and delete links. You can also write a text into the chat, from them or from you, without sending anything or getting a reply.
+
 ## 2.2.52
 
 **Saying yes to a business visit counts.** You told the NeonPulse crew "alright, fine. Let's do it. I agree to $5000", then "well, we doing this or what?", then "yeah sure, here's the keys". None of it counted, and their replies took a long time.

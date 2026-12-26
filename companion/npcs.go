@@ -659,6 +659,7 @@ func loadNPCStore() {
 				}
 				ensureIdentity(n)
 				repairFromBio(n)          // (2.0.53)
+				syncAgeToDOB(n)           // (2.2.53) the age their date of birth gives
 				namesFromPersistReason(n) // (2.1.5) who already knew the player's name before persistence stopped meaning it
 				if n.First == "" {
 					splitNameParts(n) // 1.18: older records

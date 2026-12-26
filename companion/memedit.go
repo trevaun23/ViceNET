@@ -52,12 +52,26 @@ func editDiary(key string, at time.Time, text string, remove bool) bool {
 }
 
 func webMemEdit(mux *http.ServeMux) {
+	webNPCEdit(mux) // (2.2.53)
 	mux.HandleFunc("POST /api/fw/memory/edit", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			ID      int64
-			Content string
+			ID         int64
+			Content    string
+			Importance *float64 // (2.2.53) 0..1, alone or with new words
 		}
 		_ = readBody(r, &in)
+		if in.Importance != nil && strings.TrimSpace(in.Content) == "" {
+			if !setMemoryImportance(in.ID, *in.Importance) {
+				fail(w, 400, "no such memory")
+				return
+			}
+			go saveMemories()
+			ok(w, nil)
+			return
+		}
+		if in.Importance != nil {
+			setMemoryImportance(in.ID, *in.Importance)
+		}
 		if !editMemory(in.ID, in.Content) {
 			fail(w, 400, "no such memory, or no words")
 			return

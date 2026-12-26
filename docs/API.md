@@ -557,6 +557,15 @@ POST /api/v1/quests
 | `standing_close` event | event bus | Short-lived. Data: `distance`, `threat` (1-5, also the importance). Actors: who's standing close, then the person. |
 | `SetPace` action | removed | The pace is set with `/pace` or the menus. |
 
+## What 2.2.53 added
+
+- `GET /api/fw/npc/{key}/details`: name, nickname, male, dob, age, occupation, and `age_from_dob` (-1 with no date).
+- `POST /api/fw/npc/{key}/details` `{"name","nickname","sex":"male|female","dob":"YYYY-MM-DD","age","occupation","age_from_dob":true}`: any of them. A new date of birth without an age sets the age from it.
+- `POST /api/fw/memory/edit` takes `"importance"` (0 to 1), alone or with `"content"`.
+- `GET /api/fw/npc/{key}/history`: the conversation history lines (`time`, `speaker`, `text`).
+- `POST /api/fw/npc/{key}/history` `{"op":"edit|delete|add","time":"<the line's time>","speaker","text"}`.
+- `POST /api/v1/phone/message` `{"contact":"vn-0001","op":"edit|delete|add","time":"<the message's time>","from":"npc|player","text"}`: written into the thread; nothing is sent and nobody replies.
+
 ## What 2.2.52 added
 
 - `world_horn` event text names the car: "<who>, in another car, is leaning on their horn (not <player>)" when it isn't the player's car.

@@ -798,6 +798,7 @@ func api(mux *http.ServeMux) {
 				n.DOB = b.DateOfBirth
 			}
 			n.Bio = &b
+			syncAgeToDOB(n) // (2.2.53)
 		})
 		saveNPCStore()
 		writeJSON(w, map[string]bool{"ok": true})
