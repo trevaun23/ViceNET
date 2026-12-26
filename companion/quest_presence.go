@@ -171,8 +171,17 @@ func questPresenceTick() {
 	}
 	for _, st := range presenceSteps() {
 		q, o := st.q, st.o
+		if o.Type == "DropOffParticipants" { // they ride with you to it: never sent or made there
+			continue
+		}
 		l := q.Locations[pStr(&o, "locationKey")]
-		if l == nil || !l.Resolved || personSteps[o.Type] == nil {
+		people := stepPeople(q, &o)
+		if hangoutBrings(q, &o) && len(people) == 0 { // (2.2.44) a hangout step: everyone on the outing
+			people = objPeopleKeys(&q, &o)
+		}
+		// (2.2.44) a step with its people listed (a hangout's MeetGroup, SpendTimeTogether...) brings them too:
+		// only the old person steps did, so nobody came to the Hookah Lounge ("0 of 2 here")
+		if l == nil || !l.Resolved || (personSteps[o.Type] == nil && len(people) == 0) {
 			continue
 		}
 		// (2.2.10) from 250 m: they're there before you are (at 180 m, with you already standing there, a spot out
@@ -180,7 +189,7 @@ func questPresenceTick() {
 		if math.Hypot(s.Player.X-l.X, s.Player.Y-l.Y) > 250 {
 			continue
 		}
-		for _, who := range stepPeople(q, &o) {
+		for _, who := range people {
 			bringToStep(s, q, &o, l, who)
 		}
 	}

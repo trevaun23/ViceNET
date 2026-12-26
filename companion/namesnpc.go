@@ -436,6 +436,13 @@ func naturalizeRefs(speaker, recipient, text string, quiet bool) string {
 	addParts(self.Name)
 	addParts(self.First + " " + self.Last + " " + self.Nickname)
 	addParts(playerName())
+	// (2.2.44) the names in what they came to do: a business visitor knows who they're there for ("Jin Cruz's crew"
+	// became "that guy's crew" in every line of Silvia's), a quest's giver the people their own job names
+	brief := ""
+	if ev := bizVisitorOf(firstNonEmpty(self.ID, speaker)); ev != nil {
+		brief = ev.Group + " " + ev.Purpose + " " + ev.Deal + " "
+	}
+	brief = strings.ToLower(brief + questBriefNames(sk))
 	// only the people whose first name is in the line at all (checking everyone ViceNet knows, every line, was slow)
 	cands := npcsNamedIn(text)
 	if len(cands) == 0 {
@@ -455,6 +462,9 @@ func naturalizeRefs(speaker, recipient, text string, quiet bool) string {
 		parts := strings.Fields(name)
 		if keep[strings.ToLower(parts[0])] && (len(parts) == 1 || !nameIn(text, name)) {
 			continue
+		}
+		if brief != "" && (strings.Contains(brief, strings.ToLower(name)) || (len(parts) > 1 && strings.Contains(brief, strings.ToLower(parts[0])+" ") && strings.Contains(brief, strings.ToLower(parts[len(parts)-1])))) {
+			continue // (2.2.44) a name from what they came to do
 		}
 		if !strings.Contains(name, " ") {
 			// a one-word name: only someone actually around now (within 60 m) or seen in the last 10 minutes,
@@ -582,4 +592,34 @@ func questLinked(a, b string) bool {
 		}
 	}
 	return false
+}
+
+// questBriefNames (2.2.44): the text of the running quests this person gives or takes part in (title, summary,
+// steps): the names in it are names they know.
+func questBriefNames(key string) string {
+	if key == "" {
+		return ""
+	}
+	questMu.Lock()
+	defer questMu.Unlock()
+	var b strings.Builder
+	for _, q := range questByID {
+		if q.Status != QInProgress && q.Status != QAccepted && q.Status != QPending {
+			continue
+		}
+		in := q.GiverKey == key
+		if q.Hangout != nil && (q.Hangout.Organizer == key || indexOf(q.Hangout.Participants, key) >= 0) {
+			in = true
+		}
+		if !in {
+			continue
+		}
+		b.WriteString(q.Title + " " + q.Summary + " ")
+		for _, o := range q.Objectives {
+			if o != nil {
+				b.WriteString(o.Description + " ")
+			}
+		}
+	}
+	return strings.ReplaceAll(b.String(), "'s", "")
 }

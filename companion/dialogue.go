@@ -1268,7 +1268,7 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 	finishRest()                                                                       // (2.2.17) the rest of the reply, now the line is under way
 	keepThought(speaker, thought, speech, target)
 	if hasVibe && target == "player" && !combat {
-		go applyVibe(speaker, n, vibeCounts(speaker, trigger, vibe)) // (2.0.10) rapport moves for real
+		go applyVibe(speaker, n, vibe) // (2.0.10) rapport moves for real
 	}
 	if vol == "shout" {
 		go shoutHeard(speaker, target, speech)
@@ -1391,6 +1391,10 @@ func npcRespondT(speaker, target, trigger string, chain int, turn *SpeechTurn) {
 	}
 	// (2.0.6) a meet/visit/ride/plan action shouldn't fire on a line that's actually turning it down
 	meetActs := map[string]bool{"meetplayer": true, "visitplayer": true, "pickupplayer": true, "planmeetup": true}
+	if action != "" && meetActs[strings.ToLower(action)] && hangoutCovers(n.Key) { // (2.2.44) the hangout is the plan
+		docWrite("action", n.Name+": "+action+" skipped: you're on a hangout with them")
+		action, params = "", nil
+	}
 	if action != "" && meetActs[strings.ToLower(action)] && soundsLikeDecline(speech) {
 		docWrite("action", n.Name+" declined (\""+truncate(speech, 80)+"\"), so "+action+" was skipped")
 		action, params = "", nil
@@ -1784,12 +1788,11 @@ func nextSpeakerT(lastSpeaker, lastTarget, line string, chain int, turn *SpeechT
 
 // ---------------------------------------------------------------- narration and reactions
 
-// narrate: one line about e. facts: what is known of it besides its text (narratorfacts.go).
-func narrate(e Event, facts string) {
+func narrate(e Event) {
 	s := currentWorld()
 	scene, _ := sceneDescription()
 	line, err := chatL("default", []Msg{{Role: "user", Content: renderPrompt("narration.tmpl", map[string]any{
-		"Setting": renderPrompt("setting.tmpl", nil), "World": worldContext(s), "Scene": scene, "Event": e.Text + facts, "Events": eventLines(recentEvents("", 5)),
+		"Setting": renderPrompt("setting.tmpl", nil), "World": worldContext(s), "Scene": scene, "Event": e.Text, "Events": eventLines(recentEvents("", 5)),
 	})}}, "Narrator")
 	if err != nil || strings.TrimSpace(line) == "" {
 		return
@@ -2242,8 +2245,7 @@ func promptExtras(n NPC, speaker, target string) []string {
 	if target == "player" {
 		out = append(out, introNote(speaker)...) // (2.2.15) an intro still owed: their answer starts with it
 	}
-	out = append(out, gameMoodNote(speaker)...) // (2.1.95)
-	out = append(out, aftershockNote(speaker)...)
+	out = append(out, gameMoodNote(speaker)...)   // (2.1.95)
 	out = append(out, bizVisitorNote(speaker)...) // (2.1.95) a business visitor knows why they're here
 	out = append(out, questPersonNote(n)...)      // (2.2.6) a quest they're part of (giver, someone to convince...)
 	out = append(out, hangoutNote(n)...)          // (2.2.41) an outing they're on, or a plan they suggested

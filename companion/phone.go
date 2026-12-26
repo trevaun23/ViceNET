@@ -340,14 +340,22 @@ var phoneActions = []phoneAction{
 		}, "group"},
 }
 
+// hangoutNoMeet (2.2.44): meet-ups that don't happen while they're on a hangout with you (the outing already says
+// where you meet: Natasha's "MeetPlayer" mid-hangout set up a second meeting, which the visit then refused).
+var hangoutNoMeet = map[string]bool{"MeetPlayer": true, "VisitPlayer": true, "PickUpPlayer": true, "PlanMeetup": true, "GroupMeet": true}
+
 func eligiblePhoneActions(n NPC) []phoneAction { return eligiblePhoneActionsIn(n, false) }
 
 // eligiblePhoneActionsIn: group-only actions (GroupMeet) only in a group chat.
 func eligiblePhoneActionsIn(n NPC, group bool) []phoneAction {
 	r := getRelation(n.Key, "player")
 	var out []phoneAction
+	_, onHangout := activeHangoutOf(n.Key)
 	for _, a := range phoneActions {
 		if a.Scope == "group" && !group {
+			continue
+		}
+		if onHangout && hangoutNoMeet[a.Name] { // (2.2.44) the outing is the plan: no separate meet-up
 			continue
 		}
 		if a.eligible(n, r) {
@@ -791,6 +799,10 @@ func runPhoneAction(n NPC, action string, params map[string]string) string {
 				}
 			}
 		}
+	}
+	if _, on := activeHangoutOf(n.Key); on && hangoutNoMeet[action] {
+		docWrite("action", n.Name+": "+action+" skipped: you're on a hangout with them (it already says where you meet)")
+		return ""
 	}
 	switch strings.ToLower(action) {
 	case "planhangout": // (2.2.41)
