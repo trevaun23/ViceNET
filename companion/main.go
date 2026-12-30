@@ -137,6 +137,7 @@ func main() {
 	go runMemory()
 	go runPackages()
 	go runWhisper()
+	go runAutoSpeech()
 	go runQwen()        // (2.1) the local Qwen3-TTS server while it is the voice engine
 	go autoVoiceBanks() // (2.1.67) the voice-bank recordings, once, when they're missing
 	go runOutfits()     // (2.1.74) companions keep their outfit and dress for the place

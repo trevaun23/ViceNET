@@ -359,7 +359,8 @@ async providers(){
   <p class="row"><button class="primary" onclick="saveRoles()">Save roles</button><button onclick="if(confirm('Reset every role to SkyrimNet\\'s Balanced defaults?'))post('/api/roles/reset').then(render)">Reset to SkyrimNet defaults</button></p>
   ${roleRecSection(rrec)}
   ${tiersSection(tiers.filter(t=>t.kind==='tts'))}
-  <h2>Speech-to-text (push-to-talk)</h2>
+  <h2>Speech-to-text</h2>
+  <p class="muted">Use push-to-talk or enable <a href="#whisper">automatic speech detection</a>.</p>
   <div class="row"><select id="stt-p">${opts(d.stt.provider,p=>p.stt)}</select><input id="stt-m" value="${esc(d.stt.model)}" placeholder="model, e.g. whisper-1"> <input id="stt-l" value="${esc(d.stt.language)}" placeholder="language (en)" style="width:110px"><button class="primary" onclick="saveRoles()">Save</button></div>
   <p class="muted"><b>ViceNet Whisper (bundled, local)</b> is free and offline: install it on the <a href="#whisper">Whisper</a> page. OpenAI: <code>whisper-1</code> or <code>gpt-4o-mini-transcribe</code> · Groq: <code>whisper-large-v3-turbo</code>. OpenRouter doesn't do speech-to-text.</p>
   <h2>Text-to-speech (NPC voices)</h2>
@@ -872,6 +873,11 @@ async whisper(){
    <div class="card"><div class="k">Model</div><div class="v" style="font-size:13px">${esc(w.selected_model)}</div></div></div>
   ${w.error?`<div class="note err">${esc(w.error)}</div>`:''}
   ${w.installing||pr.step?`<div class="card" style="margin-top:12px"><div class="k">${esc(pr.step||'')}</div><div class="bar"><div style="width:${Math.min(100,pr.pct||0).toFixed(0)}%"></div></div><div class="muted">${pr.total?(pr.done/1048576).toFixed(0)+' / '+(pr.total/1048576).toFixed(0)+' MB':''}</div></div>`:''}
+  <h2>Automatic speech detection</h2>
+  <div class="card">
+   <label class="switch"><input type="checkbox" ${st.auto_speech?'checked':''} onchange="this.disabled=true;post('/api/settings',{auto_speech:this.checked}).then(()=>toast('Saved')).catch(e=>{this.checked=!this.checked;toast(e.message,true)}).finally(()=>this.disabled=false)"> Listen hands-free during gameplay</label>
+   <p class="muted">While the game has focus and AI is on, the microphone listens continuously. After a short pause, detected speech goes to your selected speech-to-text provider and the transcript is spoken as your character. Hosted providers may receive background conversations and charge for audio. Use headphones. Push-to-talk takes priority.</p>
+  </div>
   <h2>Install / change model</h2>
   <div class="row"><select id="wm">${w.models.map(m=>`<option value="${m.file}" ${m.file===w.selected_model?'selected':''}>${esc(m.label)} (${m.size_mb} MB)</option>`).join('')}</select>
    <label class="switch"><input type="checkbox" id="wg" ${w.gpu?'checked':''}> NVIDIA GPU build (CUDA)</label>

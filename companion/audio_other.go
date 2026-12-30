@@ -11,7 +11,7 @@ import (
 
 func playPositional(pcm *PCM, pedID string, volume float64) { time.Sleep(pcm.Duration()) }
 func playTest(pcm *PCM, volume float64)                     { time.Sleep(pcm.Duration()) }
-func micStart() error                                       { return errors.New("microphone needs Windows") }
+func micStart(auto *autoMic) error                          { return errors.New("microphone needs Windows") }
 func micStop() *PCM                                         { return nil }
 func sapiSpeak(text, spec string) (*PCM, error) {
 	return nil, errors.New("Windows voices need Windows")

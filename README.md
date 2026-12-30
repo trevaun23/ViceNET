@@ -454,11 +454,15 @@ ViceNet can map compatible TTS voices to the NPC's native game voice bank, using
 
 Cloning is optional. A supported public, designed or local voice can be used when a clone is unavailable. ViceNet also includes a bundled designed-voice library and supports harvesting reference samples where permitted.
 
-### Push-to-talk
+### Push-to-talk and automatic speech detection
 
 Open **AI & Voice → Whisper (speech-to-text)** to install local Whisper or configure an available hosted speech-to-text provider, such as OpenAI Whisper, Groq Whisper or an OpenAI-compatible service. Hold the assigned PTT key (default **N**), speak naturally and release to submit.
 
 ---
+
+For hands-free input, enable **Automatic speech detection** on the Whisper page. It defaults to off. While AI is on and the game has focus, the microphone listens for speech. Pause for about 0.7 seconds to send a line. Clips are capped at 20 seconds. Push-to-talk takes priority and discards any unfinished automatic line.
+
+Detection runs locally and pauses during ViceNet voice playback. Use headphones, since loud game audio or nearby conversations can also trigger it. The selected speech-to-text provider receives detected clips, which may incur charges. Transcripts follow the usual voice chat and logging settings. Turn the switch off to stop automatic capture.
 
 ## Save chains, updates & privacy
 

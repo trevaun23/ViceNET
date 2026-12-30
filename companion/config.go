@@ -283,6 +283,7 @@ type Config struct {
 	STTProvider    string   `json:"stt_provider"`
 	STTModel       string   `json:"stt_model"`
 	STTLanguage    string   `json:"stt_language"`
+	AutoSpeech     bool     `json:"auto_speech"`
 
 	// SkyrimNet-style systems
 	UseDecisions      bool              `json:"use_decisions"`        // Decisions LLM picks who you talk to / who speaks next

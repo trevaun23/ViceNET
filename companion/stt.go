@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -51,6 +52,13 @@ func nameHints() string {
 // transcribeHint: speech-to-text with an optional prompt of names. Local Whisper gets it only when its own
 // toggle is on: with names sent it could turn a whole message into a stray word such as "3.".
 func transcribeHint(p *PCM, hints string) (string, error) {
+	return transcribeContext(context.Background(), p, hints)
+}
+
+func transcribeContext(ctx context.Context, p *PCM, hints string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if err := aiGate(""); err != nil {
 		return "", err
 	}
@@ -83,7 +91,10 @@ func transcribeHint(p *PCM, hints string) (string, error) {
 	mw.Close()
 	url := strings.TrimRight(prov.BaseURL, "/") + "/audio/transcriptions"
 	rec.URL = url
-	req, _ := http.NewRequest("POST", url, &body)
+	req, err := http.NewRequestWithContext(ctx, "POST", url, &body)
+	if err != nil {
+		return "", err
+	}
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	if prov.APIKey != "" {
 		req.Header.Set("Authorization", "Bearer "+prov.APIKey)
@@ -120,15 +131,26 @@ func transcribeHint(p *PCM, hints string) (string, error) {
 // you were talking to.
 
 func pttDown() {
-	if err := micStart(); err != nil {
+	inputMu.Lock()
+	defer inputMu.Unlock()
+	stopAutoMic()
+	if err := micStart(nil); err != nil {
 		notify("ViceNet: " + err.Error())
 		return
 	}
+	manualMic = true
 	setStatus("● Listening… (release to send)", 30*time.Second)
 }
 
 func pttUp() {
+	inputMu.Lock()
+	if !manualMic {
+		inputMu.Unlock()
+		return
+	}
 	p := micStop()
+	manualMic = false
+	inputMu.Unlock()
 	setStatus("", 0)
 	if p == nil || p.Duration() < 400*time.Millisecond {
 		return
