@@ -89,7 +89,7 @@ func transferItem(from, to, item string) string {
 	} else {
 		withNPC(to, func(n *NPC) { n.Items = append(n.Items, took) })
 	}
-	msg := fmt.Sprintf("%s gave %s to %s", npcName(from), took, npcName(to))
+	msg := fmt.Sprintf("%s gave %s to %s", npcName(from), itemWithKind(took), npcName(to)) // (2.5.16) a gun by what it is
 	publish("item", "", msg, map[string]string{"from": from, "to": to, "item": took})
 	docDialogue("[item] " + msg)
 	emitEvent("item_given", map[string]any{"item": took}, from, to, EmitOpts{Text: msg, ShortLived: true, Importance: 3})

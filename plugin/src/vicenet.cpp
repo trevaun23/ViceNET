@@ -30,7 +30,7 @@ extern "C" void* memset(void* d, int c, size_t n) {
     return r;
 }
 
-#define VN_VERSION "2.5.15"
+#define VN_VERSION "2.5.16"
 
 void nsrConfigure(bool speech, bool subs, bool cutscene, bool diag);  // (2.5.10) native_speech_hooks.h (after VISE's hook API)
 namespace {
@@ -8192,9 +8192,47 @@ bool vhsPrefix(const VhsUStr* u, const char* p) {
 }
 // the game image: a loaded module of this build (PE timestamp) of at least 64 MB, or one named like the layers
 // name it (larp-image-*, victory-image-*, darner-image-*). Walks the loader's list (no psapi).
+// (2.5.16) the image at this address: this build's PE (timestamp) of at least 64 MB
+uint8_t* vhsLoaderGameBase();
+bool vhsImageAt(uint64_t b) {
+    if (!readable(b, 0x40) || *reinterpret_cast<const uint16_t*>(b) != 0x5A4D) return false;
+    uint32_t lfa = *reinterpret_cast<const uint32_t*>(b + 0x3C);
+    if (lfa >= 0x1000 || !readable(b + lfa, 0x58)) return false;
+    return *reinterpret_cast<const uint32_t*>(b + lfa + 8) == kVhsBuild && *reinterpret_cast<const uint32_t*>(b + lfa + 0x50) >= (64u << 20);
+}
+// (2.5.16) A runtime that maps the game itself (cnf: "title image ...\game_scarlett_master.exe") leaves it out of the
+// loader's list, so nothing was found there: no outfits, back guns, face rig, native HUD, speech recognition or aid
+// (VISE found it at 0x140000000, its preferred base). Then: that base, else the process's memory walked once for this
+// build's image. Only read: nothing is written or called.
+uint8_t* vhsMappedGameBase() {
+    if (vhsImageAt(0x140000000ull)) return reinterpret_cast<uint8_t*>(0x140000000ull);
+    MEMORY_BASIC_INFORMATION mi;
+    uint64_t a = 0x10000;
+    for (int guard = 0; guard < 200000 && a < 0x7FFFFFFF0000ull; ++guard) {
+        if (VirtualQuery(reinterpret_cast<const void*>(a), &mi, sizeof mi) != sizeof mi || !mi.RegionSize) break;
+        const uint64_t rb = uint64_t(mi.BaseAddress);
+        if (mi.State == 0x1000 /*MEM_COMMIT*/ && rb == uint64_t(mi.AllocationBase) && !(mi.Protect & 0x100 /*PAGE_GUARD*/) && vhsImageAt(rb))
+            return reinterpret_cast<uint8_t*>(rb);
+        a = rb + mi.RegionSize;
+    }
+    return nullptr;
+}
 uint8_t* vhsGameBase() {
-    if (g_vhsBaseLooked) return g_vhsBase;
+    // (2.5.16) a miss is looked for again (at most every 2 s) instead of being kept for the whole game
+    static uint64_t s_missAt;
+    if (g_vhsBase) return g_vhsBase;
+    if (g_vhsBaseLooked && nowMs() - s_missAt < 2000) return nullptr;
     g_vhsBaseLooked = true;
+    s_missAt = nowMs();
+    uint8_t* found = vhsLoaderGameBase();
+    if (!found) {
+        found = vhsMappedGameBase();
+        if (found) logLine("ViceNet: the game image isn't in the loader's list (a runtime mapped it): found by its build at its own address");
+    }
+    g_vhsBase = found;
+    return g_vhsBase;
+}
+uint8_t* vhsLoaderGameBase() {
     uint64_t peb = __readgsqword(0x60);
     uint64_t ldr = 0;
     if (!readable(peb + 0x18, 8)) return nullptr;
@@ -8202,6 +8240,7 @@ uint8_t* vhsGameBase() {
     if (!readable(ldr + 0x10, 16)) return nullptr;
     uint64_t head = ldr + 0x10, e = *reinterpret_cast<uint64_t*>(head);
     uint32_t bestSize = 0;
+    uint8_t* best = nullptr;
     for (int guard = 0; e && e != head && guard < 4096; ++guard) {
         if (!readable(e, 0x70)) break;
         uint8_t* base = *reinterpret_cast<uint8_t**>(e + 0x30);
@@ -8214,10 +8253,10 @@ uint8_t* vhsGameBase() {
             uint32_t lfa = *reinterpret_cast<uint32_t*>(base + 0x3C);
             if (lfa < 0x1000 && readable(uint64_t(base) + lfa, 0x10)) stamp = *reinterpret_cast<uint32_t*>(base + lfa + 8) == kVhsBuild;
         }
-        if ((named || stamp) && size >= (64u << 20) && size > bestSize) { g_vhsBase = base; bestSize = size; }
+        if ((named || stamp) && size >= (64u << 20) && size > bestSize) { best = base; bestSize = size; }
         e = *reinterpret_cast<uint64_t*>(e);
     }
-    return g_vhsBase;
+    return best;
 }
 bool vhsInGame(uint64_t p) {
     uint8_t* b = vhsGameBase();

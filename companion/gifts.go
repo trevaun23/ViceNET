@@ -102,11 +102,16 @@ func giftFromEvent(e Event) {
 func giftNote(n NPC) []string {
 	giftMu.Lock()
 	var mine, others []string
+	guns := false
 	for i := len(giftLog) - 1; i >= 0; i-- {
 		g := giftLog[i]
 		if time.Since(g.At) >= giftMemory {
 			continue
 		}
+		if isWeaponWord(g.Item) {
+			guns = true
+		}
+		g.Item = itemWithKind(g.Item) // (2.5.16) "Zhang Wu Type 9" alone read as a drink
 		verb := "handed you"
 		if g.How == "bought" {
 			verb = "paid for"
@@ -137,7 +142,14 @@ func giftNote(n NPC) []string {
 	if len(others) > 0 {
 		b.WriteString("Others: " + strings.Join(others, "; ") + ". ")
 	}
-	b.WriteString("A gift, a drink or a round from " + playerName() + " is a courtesy: enjoy it (or honestly don't), thank him or tease him. Why he gave it is your own guess from what happened before; don't ask him why. Never say you didn't get one when you did.")
+	// (2.5.16) Megan Walker was handed two guns (a Zhang Wu Type 9 and a Girardi Super400) and, told only their names and
+	// that "a gift, a drink or a round" is a courtesy whose reason is "your own guess", took them for drinks ("thought
+	// you were openin' a bar") and made up the occasion ("after we boosted that jewelry van")
+	b.WriteString("A gift, a drink or a round from " + playerName() + " is a courtesy: enjoy it (or honestly don't), thank him or tease him. ")
+	if guns {
+		b.WriteString("A gun he gave you is a gun (to carry, for protection or the work), never a drink or a bottle. ")
+	}
+	b.WriteString("Why he gave it: only what you saw and remember says; if nothing does, you don't know, so never make up an occasion for it (a job, a heist, a party, a night out that isn't in your memories). Don't ask him why. Never say you didn't get one when you did.")
 	return []string{b.String()}
 }
 
@@ -152,4 +164,14 @@ func foodDrinkPlace(name string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// itemWithKind (2.5.16): an item by what it is when its name doesn't say so: the game's weapon names ("Zhang Wu Type 9",
+// "Girardi Super400") read as drinks or brands to the AI. "a gun, the Zhang Wu Type 9"; a name that already says what it
+// is ("a pistol", "my gun") stays as it is.
+func itemWithKind(item string) string {
+	if item == "" || weaponWordRe.MatchString(item) || !isWeaponWord(item) {
+		return item
+	}
+	return "a gun, the " + item
 }
