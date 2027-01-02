@@ -112,3 +112,18 @@ func TestCarShutAndNameHearers(t *testing.T) {
 		t.Fatalf("hearers: %v", got)
 	}
 }
+
+// (2.5.16) a gun handed over is a gun, and its occasion isn't made up
+func TestGiftGunKind(t *testing.T) {
+	if got := itemWithKind("a pistol"); got != "a pistol" {
+		t.Fatal(got)
+	}
+	if got := itemWithKind("Mojito"); got != "Mojito" {
+		t.Fatal(got)
+	}
+	noteGift("k-test-gift", "Megan", "knife", "handed")
+	n := strings.Join(giftNote(NPC{Key: "k-test-gift"}), "")
+	if !strings.Contains(n, "never a drink") || !strings.Contains(n, "never make up an occasion") || strings.Contains(n, "your own guess") {
+		t.Fatal(n)
+	}
+}

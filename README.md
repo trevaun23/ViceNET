@@ -22,7 +22,7 @@ AI-powered NPC conversations, persistent relationships, companions, missions, bu
 
 ## What is ViceNet?
 
-This guide reflects the **2.5.15** codebase. The latest downloadable build is shown by the release badge above.
+This guide reflects the **2.5.16** codebase. The latest downloadable build is shown by the release badge above.
 
 ViceNet turns ordinary NPCs into characters you can get to know, work with and build a history with. Walk up to almost anyone, type or speak naturally, and they respond in a fitting voice. Their personality, surroundings, relationships and experiences influence what they say and what they actually do in the game.
 
