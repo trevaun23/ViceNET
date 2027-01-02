@@ -3,7 +3,7 @@
 # runs the tests and makes ViceNet-<version>-vise.zip.
 set -e
 cd "$(dirname "$0")"
-VER=2.5.15
+VER=2.5.16
 sh plugin/build.sh
 # (2.3.9) the walking and boat rules (plugin/src/pathing.h), tested on this machine
 if command -v clang++ >/dev/null 2>&1; then

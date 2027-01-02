@@ -1,5 +1,22 @@
 # ViceNet changelog
 
+## 2.5.16
+
+**Running the game through cnf**
+- **ViceNet finds the game when a runtime loads it itself.** cnf loads game_scarlett_master.exe on its own, so the game never shows up in Windows' list of loaded modules, which is where ViceNet looked. Everything that reads the game's memory was off as a result:
+  - outfit changes and outfit keys
+  - guns slung on backs
+  - the face rig for lip sync
+  - the game's own HUD text
+  - native speech recognition
+  - Zombix and Adrenaline
+  - the dashboard's Game UI (native) checks
+- **How it finds the game now.** When the module list doesn't have it, ViceNet checks the game's own address (0x140000000, where VISE found it), then looks through the process's memory once for this build's image. It only reads memory. A miss is now retried every 2 s instead of being kept for the whole game.
+
+**Gifts and made-up history**
+- **A gun handed over is named as a gun.** Megan Walker was handed a Zhang Wu Type 9 and a Girardi Super400. Her prompt listed only those names, under a note that "a gift, a drink or a round" is a courtesy, so she took them for drinks ("thought you were openin' a bar"). The gift note, the event and the memory now say "a gun, the Zhang Wu Type 9", and a gun is never a drink.
+- **No made-up occasion for a gift.** The same note told her that why you gave it "is your own guess from what happened before", and she invented one ("after we boosted that jewelry van"). It now says only what she saw and remembers can explain it. If nothing does, she doesn't know, and she never makes up a job, heist or night out.
+
 ## 2.5.15
 
 **Overheard scenes and names**
